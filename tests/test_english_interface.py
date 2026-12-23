@@ -56,7 +56,10 @@ class EnglishInterfaceTests(unittest.TestCase):
             ".egg-info",
         }
         multilingual_data_parts = {"examples", "fixtures"}
-        localized_files = {Path("README.zh-CN.md")}
+        localized_files = {
+            Path("README.zh-CN.md"),
+            Path("src/dq_questionbank_local/data/synthetic-case-source.json"),
+        }
         localized_directories = {Path("site/zh-CN")}
         targets = (
             path

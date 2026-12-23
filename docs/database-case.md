@@ -6,8 +6,8 @@ but requires an independent publication review.
 
 ## User workflow
 
-Run `python run.py`, then choose **Open public case**. The application opens
-the source database read-only, converts its public fields to canonical schema
+Run `python run.py` to start a fresh workspace, then choose **Open public case**
+if you want example questions. The application converts the case to canonical schema
 `1.0`, and saves a JSON copy in the selected workspace. Visual edits affect
 that JSON copy only. The Question Bank view supports collection and question
 navigation, text search, year, subject and type filters, offline math rendering,
@@ -70,10 +70,11 @@ appears to contain only a few public rows.
 
 ## Bundled synthetic case
 
-`examples/synthetic-case-source.json` is the reviewable source for the bundled
-database. `scripts/build_case_database.py` creates
-`src/dq_questionbank_local/data/synthetic-case.sqlite3` atomically. Tests compare
-their canonical meaning and verify that reading the database does not modify it.
+The packaged `src/dq_questionbank_local/data/synthetic-case-source.json` fixture
+is loaded into an in-memory SQLite connection on request. Existing workspaces
+and explicit `--case-database` inputs need no migration. To generate a standalone
+example, install the project and run `python scripts/build_case_database.py ../demo.sqlite3`
+with a new output path outside the checkout.
 The bundled case contains ten original synthetic questions across seven
 mathematics subject labels, six canonical question types, and several source years.
 It includes a structured 9-by-9 Cayley table, inline and block-ready LaTeX,

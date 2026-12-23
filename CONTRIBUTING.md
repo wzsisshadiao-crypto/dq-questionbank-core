@@ -49,12 +49,6 @@ to capture and update the README workspace screenshot and social-preview image
 using only the bundled synthetic case. Never capture private questions,
 production databases, credentials, or private application screenshots.
 
-The owner-reviewed `docs/assets/question-bank-workspace-zh.png` is a fixed
-public product-migration preview, not a contributor screenshot source. Replacing
-it requires renewed project-owner approval of the displayed question's
-publication rights and a privacy review; the synthetic screenshot workflow
-remains mandatory for ordinary contributions.
-
 ## Issues
 
 Search existing issues first. Use a minimal, synthetic example and include the Python version, operating system, input format, expected result, and actual result. Do not upload private or copyrighted question banks.
@@ -65,9 +59,7 @@ Search existing issues first. Use a minimal, synthetic example and include the P
 - Add meaningful tests for behavior changes.
 - Update documentation and compatibility notes when formats or schema behavior change.
 - Do not commit generated databases, logs, credentials, private URLs, or real exam content.
-- The reviewed bundled synthetic case at
-  `src/dq_questionbank_local/data/synthetic-case.sqlite3` is the only currently
-  allowlisted SQLite artifact. New generated databases remain prohibited.
+- Use the original synthetic JSON fixture and keep generated databases outside the checkout.
 - Use concise imperative commit messages, such as `Preserve image references in Markdown export`.
 
 ## Language policy

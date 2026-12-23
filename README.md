@@ -5,7 +5,7 @@
 [![CI](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml/badge.svg)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.2.7-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
+[![Release](https://img.shields.io/badge/release-v1.2.8-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
 [![PyPI](https://img.shields.io/pypi/v/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 [![Downloads](https://img.shields.io/pypi/dm/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 
@@ -74,8 +74,8 @@ points without creating a second API or schema specification.
 | Prefer pip | `pip install dq-questionbank-core` then run `dq-local` |
 | From a terminal | `python run.py` in the checkout |
 
-Your browser opens `http://127.0.0.1:8766` with the visual workspace and a
-bundled ten-question synthetic case. Everything runs on your machine; your
+Your browser opens `http://127.0.0.1:8766` into an empty workspace on first launch.
+Choose **Open public case** to load ten original synthetic questions. Your
 data stays in the local `workspace/` directory. First-session walkthrough:
 [Wiki Getting Started](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/wiki/Getting-Started).
 To understand the system end to end, read the Wiki's
@@ -253,7 +253,7 @@ database table or one AI service the definition of the question.
 - Reference local filesystem storage with atomic canonical JSON writes
 - Writable reference SQLite storage adapter built on the standard-library `sqlite3` module
 - English-language CLI, lightweight playground, and operational local question-bank workspace
-- Reviewed read-only SQLite case adapter and bundled synthetic database case
+- Reviewed read-only SQLite case adapter and on-demand synthetic case
 - No database, frontend framework, or AI provider lock-in
 
 ## Library installation

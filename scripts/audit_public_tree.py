@@ -20,9 +20,6 @@ IGNORED_PARTS = {
 }
 FORBIDDEN_PARTS = {"uploads", "backups", "logs", "private", "secrets"}
 FORBIDDEN_SUFFIXES = {".db", ".sqlite", ".sqlite3", ".log", ".pem", ".key", ".p12", ".pfx"}
-REVIEWED_DATABASE_FILES = {
-    Path("src/dq_questionbank_local/data/synthetic-case.sqlite3"),
-}
 REVIEWED_IMPORT_CASE_FILES = {
     Path("src/dq_questionbank/data/import_cases/web-ai/browser-draft.docx"): b"PK\x03\x04",
     Path("src/dq_questionbank/data/import_cases/coding-word/coding-source.docx"): b"PK\x03\x04",
@@ -30,7 +27,6 @@ REVIEWED_IMPORT_CASE_FILES = {
     Path("src/dq_questionbank/data/import_cases/coding-exam-omml/synthetic-exam.docx"): b"PK\x03\x04",
     Path("src/dq_questionbank/data/import_cases/pdf-table/structured-worksheet.pdf"): b"%PDF-",
 }
-MAX_REVIEWED_DATABASE_SIZE = 1024 * 1024
 MAX_FILE_SIZE = 5 * 1024 * 1024
 TEXT_SUFFIXES = {
     ".py",
@@ -69,15 +65,14 @@ def audit(root: Path = ROOT) -> list[tuple[Path, str]]:
             if any(part.lower() in FORBIDDEN_PARTS for part in relative.parts):
                 findings.append((relative, "forbidden private-data directory"))
             continue
-        if path.suffix.lower() in FORBIDDEN_SUFFIXES:
-            if relative not in REVIEWED_DATABASE_FILES:
-                findings.append((relative, "forbidden file type"))
-            elif path.is_symlink():
-                findings.append((relative, "reviewed database must not be a symbolic link"))
-            elif path.stat().st_size > MAX_REVIEWED_DATABASE_SIZE:
-                findings.append((relative, "reviewed database exceeds 1 MiB limit"))
-            elif path.read_bytes()[:16] != b"SQLite format 3\x00":
-                findings.append((relative, "reviewed database has an invalid SQLite header"))
+        if path.suffix.lower() in FORBIDDEN_SUFFIXES or path.name.lower().endswith(
+            ("-wal", "-shm", "-journal")
+        ):
+            findings.append((relative, "forbidden file type"))
+        elif not path.is_symlink():
+            with path.open("rb") as stream:
+                if stream.read(16) == b"SQLite format 3\x00":
+                    findings.append((relative, "SQLite database content"))
         if path.suffix.lower() in {".docx", ".pdf"}:
             expected_header = REVIEWED_IMPORT_CASE_FILES.get(relative)
             if expected_header is None:

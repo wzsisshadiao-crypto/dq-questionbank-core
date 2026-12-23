@@ -253,22 +253,38 @@ class CaseDatabase:
         return mappings.get(normalized, "short_answer")
 
 
-def bundled_case_database() -> Path:
-    """Return the reviewed synthetic database shipped with the package."""
-    resource = files("dq_questionbank_local").joinpath("data", "synthetic-case.sqlite3")
-    return Path(str(resource))
+def synthetic_case_source() -> str:
+    """Read the packaged, original synthetic fixture."""
+    return files("dq_questionbank_local").joinpath(
+        "data", "synthetic-case-source.json"
+    ).read_text(encoding="utf-8")
+
+
+class SyntheticCaseDatabase(CaseDatabase):
+    """Build a short-lived in-memory case only when the demo is requested."""
+
+    def __init__(self) -> None:
+        pass
+
+    def info(self) -> dict[str, Any]:
+        case, questions = _parse_case_source(synthetic_case_source())
+        return self._public_info(case, len(questions))
+
+    def _connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(":memory:")
+        try:
+            _populate_case(connection, synthetic_case_source())
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA query_only = ON")
+        except BaseException:
+            connection.close()
+            raise
+        return connection
 
 
 def build_case_database(source: Path, target: Path) -> None:
     """Build a public case database atomically from an auditable JSON source."""
-    data = json.loads(Path(source).read_text(encoding="utf-8"))
-    case = data.get("case")
-    questions = data.get("questions")
-    if not isinstance(case, dict) or not isinstance(questions, list):
-        raise CaseDatabaseError("Case source must contain case metadata and questions.")
-    required_metadata = {"case_id", "title", "description", "language", "license", "provenance"}
-    if any(not str(case.get(key, "")).strip() for key in required_metadata):
-        raise CaseDatabaseError("Case source metadata is incomplete.")
+    source_text = Path(source).read_text(encoding="utf-8")
 
     target = Path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -281,28 +297,43 @@ def build_case_database(source: Path, target: Path) -> None:
     try:
         connection = sqlite3.connect(temporary)
         try:
-            connection.execute("PRAGMA foreign_keys = ON")
-            connection.execute("PRAGMA application_id = 0x44514342")
-            connection.execute("PRAGMA user_version = 2")
-            _create_case_schema(connection)
-            metadata_columns = (
-                "case_id", "title", "description", "language", "license", "provenance"
-            )
-            connection.execute(
-                "INSERT INTO dq_case_metadata "
-                "(case_id, title, description, language, license, provenance) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                tuple(case[key] for key in metadata_columns),
-            )
-            for question in questions:
-                _insert_case_question(connection, question)
-            connection.commit()
+            _populate_case(connection, source_text)
         finally:
             connection.close()
         os.replace(temporary, target)
     except Exception:
         temporary.unlink(missing_ok=True)
         raise
+
+
+def _parse_case_source(source_text: str) -> tuple[dict[str, str], list[Any]]:
+    data = json.loads(source_text)
+    case = data.get("case") if isinstance(data, dict) else None
+    questions = data.get("questions") if isinstance(data, dict) else None
+    if not isinstance(case, dict) or not isinstance(questions, list):
+        raise CaseDatabaseError("Case source must contain case metadata and questions.")
+    columns = ("case_id", "title", "description", "language", "license", "provenance")
+    if any(not str(case.get(key, "")).strip() for key in columns):
+        raise CaseDatabaseError("Case source metadata is incomplete.")
+    return case, questions
+
+
+def _populate_case(connection: sqlite3.Connection, source_text: str) -> None:
+    case, questions = _parse_case_source(source_text)
+    columns = ("case_id", "title", "description", "language", "license", "provenance")
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA application_id = 0x44514342")
+    connection.execute("PRAGMA user_version = 2")
+    _create_case_schema(connection)
+    connection.execute(
+        "INSERT INTO dq_case_metadata "
+        "(case_id, title, description, language, license, provenance) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        tuple(case[key] for key in columns),
+    )
+    for question in questions:
+        _insert_case_question(connection, question)
+    connection.commit()
 
 
 def _create_case_schema(connection: sqlite3.Connection) -> None:
