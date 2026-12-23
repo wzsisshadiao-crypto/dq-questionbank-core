@@ -8,9 +8,7 @@
 可视化编辑、题库导入、LaTeX 公式、DOCX/Word、PDF、结构化表格、组卷、题库质检、
 AI 辅助修正和多格式导出。题目内容可以使用中文或其他语言，公共技术接口仍以英文版本为准。
 
-![成熟本地编辑中心中的 DX_SX_154](docs/assets/question-bank-workspace-zh.png)
-
-> 上图来自作者的成熟本地工作区，展示仓库所有者明确批准公开的示例题 `DX_SX_154` 及公开迁移目标。生产数据库、其他私有题目数据、密钥、供应商配置和维护记录均不随仓库发布。
+![公开工作区中的合成题示例](docs/assets/question-bank-workspace.png)
 
 ## 快速开始
 
@@ -21,7 +19,7 @@ AI 辅助修正和多格式导出。题目内容可以使用中文或其他语�
 3. **源码终端**：进入仓库目录执行 `python run.py`。
 
 浏览器自动打开 `http://127.0.0.1:8766`——程序仅在本机回环地址启动服务，
-创建被 Git 忽略的本地工作区，并打开包含十道原创合成题的公共案例。
+首次启动进入空工作区。点击 **Open public case** 可从 JSON 在内存中生成十道原创合成题，并保存一份可编辑的 JSON 题集。
 所有数据留在你的电脑上。第一次使用的完整走查见
 [Wiki Getting Started](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/wiki/Getting-Started)。
 

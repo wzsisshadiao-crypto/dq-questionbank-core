@@ -11,7 +11,7 @@ This boundary protects the private product while allowing the public core to evo
 - Generic JSON, Markdown, LaTeX, and DOCX adapters
 - CLI and local browser playground
 - Local-first visual workspace and reviewed SQLite case adapter
-- Auditable synthetic database case generated from original fixture data
+- On-demand synthetic case generated in memory from original JSON fixture data
 - Synthetic examples, tests, documentation, and CI
 - Generic visual workflows rebuilt against the canonical model and synthetic data
 - Generic review, editor, quality, paper-assembly, and Word publishing contracts
@@ -64,7 +64,7 @@ Public local app ----> reviewed case adapter-|
 
 ## Data policy
 
-Only synthetic, original, public-domain, or clearly licensed fixtures may enter `examples/` or `tests/`. Source license and attribution belong in `SourceMetadata` when applicable. A non-synthetic public case must be built as a new allowlisted artifact after a separate content, privacy, copyright, and SQLite stale-page review. No production row, image, document, log excerpt, or database dump may be used directly as a fixture.
+Only synthetic, original, public-domain, or clearly licensed fixtures may enter `examples/` or `tests/`. Source license and attribution belong in `SourceMetadata` when applicable. Public source and package distributions must exclude database files. Non-synthetic data requires separate content, privacy, and copyright review. No production row, image, document, log excerpt, or database dump may be used directly as a fixture.
 
 ## Release gate
 

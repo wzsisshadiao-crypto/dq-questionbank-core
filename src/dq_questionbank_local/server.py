@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .case_database import CaseDatabase, CaseDatabaseError, bundled_case_database
+from .case_database import CaseDatabase, CaseDatabaseError, SyntheticCaseDatabase
 from .stem_search import StemSearchIndex
 from .storage import WorkspaceStorage
 from .validation import ValidationError
@@ -73,7 +73,7 @@ def create_server(
     if host not in {"127.0.0.1", "::1", "localhost"}:
         raise ValueError("DQ QuestionBank Local only permits loopback hosts.")
     storage = WorkspaceStorage(workspace)
-    case = CaseDatabase(case_database or bundled_case_database())
+    case = SyntheticCaseDatabase() if case_database is None else CaseDatabase(case_database)
     stem_search = StemSearchIndex(storage)
 
     class WorkspaceHandler(_Handler):

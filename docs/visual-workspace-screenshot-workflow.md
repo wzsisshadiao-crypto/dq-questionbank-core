@@ -34,7 +34,7 @@ This creates a temporary directory for the workspace session (for example
 ### 3. Open the bundled synthetic case
 
 - In the application, navigate to the synthetic case
-- The synthetic case is located at `src/dq_questionbank_local/data/synthetic-case.sqlite3`
+- Choose **Open public case** to generate the synthetic case from JSON
 
 ### 4. Select the group-table question
 

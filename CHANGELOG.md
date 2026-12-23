@@ -2,6 +2,13 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.2.8] - 2026-12-23
+
+Start a fresh workspace without a packaged database. Open public case builds
+the original synthetic questions in memory on demand. The public-tree audit
+rejects database files and SQLite sidecars. Both language guides use the
+public synthetic workspace screenshot. Existing workspaces need no migration.
+
 ## [1.2.7] - 2026-10-19
 
 Preserve literal Markdown question-header lines inside canonical content by
@@ -459,9 +466,7 @@ are tracked publicly in the roadmap issue (#83).
 - Bilingual English and Simplified Chinese product site with deterministic
   GitHub Pages deployment, language-aware entry routing, and shared real
   workspace visuals.
-- Chinese GitHub landing README featuring the mature Editor Center view for
-  `DX_SX_154` while keeping the production database and private implementation
-  outside the public repository.
+- Added a Chinese GitHub landing README.
 - Structured choice editing in the public Editor Center, including stable
   option ids, add/remove controls, and single- or multiple-answer binding.
 - Reviewable question metadata controls for grade, category, difficulty, tags,

@@ -7,18 +7,19 @@ from pathlib import Path
 from dq_questionbank_local.case_database import (
     CaseDatabase,
     CaseDatabaseError,
+    SyntheticCaseDatabase,
     build_case_database,
-    bundled_case_database,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (
+    Path(__file__).resolve().parents[1]
+    / "src" / "dq_questionbank_local" / "data" / "synthetic-case-source.json"
+)
 
 
 class LocalCaseDatabaseTests(unittest.TestCase):
-    def test_bundled_case_is_read_only_and_converts_to_canonical_json(self):
-        path = bundled_case_database()
-        before = path.read_bytes()
-        case = CaseDatabase(path)
+    def test_synthetic_case_is_read_only_and_converts_to_canonical_json(self):
+        case = SyntheticCaseDatabase()
         info = case.info()
         payload = case.load()
         self.assertEqual(10, info["question_count"])
@@ -59,9 +60,10 @@ class LocalCaseDatabaseTests(unittest.TestCase):
         self.assertIn("$(p^3q)(p^2)$", group_question["stem"]["blocks"][-1]["text"])
         self.assertIn("$\\langle p\\rangle$", group_question["answer"]["value"])
         self.assertIn("$C_2 \\times C_2$", group_question["solution"]["blocks"][0]["text"])
-        self.assertEqual(before, path.read_bytes())
-
-        with closing(sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)) as connection:
+        with closing(case._connect()) as connection:
+            self.assertEqual("", connection.execute("PRAGMA database_list").fetchone()[2])
+            with self.assertRaises(sqlite3.OperationalError):
+                connection.execute("DELETE FROM questions")
             tables = {
                 row[0]
                 for row in connection.execute(
@@ -77,8 +79,8 @@ class LocalCaseDatabaseTests(unittest.TestCase):
     def test_builder_reproduces_the_source_semantics(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             target = Path(temporary_directory) / "case.sqlite3"
-            build_case_database(ROOT / "examples" / "synthetic-case-source.json", target)
-            expected = CaseDatabase(bundled_case_database()).load()
+            build_case_database(SOURCE, target)
+            expected = SyntheticCaseDatabase().load()
             self.assertEqual(expected, CaseDatabase(target).load())
 
     def test_rejects_an_unrelated_database(self):
@@ -105,7 +107,7 @@ class LocalCaseDatabaseTests(unittest.TestCase):
     def test_rejects_malformed_structured_question_content(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             target = Path(temporary_directory) / "case.sqlite3"
-            build_case_database(ROOT / "examples" / "synthetic-case-source.json", target)
+            build_case_database(SOURCE, target)
             with closing(sqlite3.connect(target)) as connection:
                 connection.execute(
                     "UPDATE questions SET body_blocks_json = ? WHERE question_id = ?",

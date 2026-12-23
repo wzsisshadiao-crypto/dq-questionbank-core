@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE_SOURCE = ROOT / "site"
 SCREENSHOTS = (
     ROOT / "docs" / "assets" / "question-bank-workspace.png",
-    ROOT / "docs" / "assets" / "question-bank-workspace-zh.png",
 )
 
 

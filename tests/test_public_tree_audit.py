@@ -31,14 +31,13 @@ class PublicTreeAuditTests(unittest.TestCase):
             (root / "questions.sqlite3").write_bytes(b"")
             self.assertIn("forbidden file type", {rule for _, rule in MODULE.audit(root)})
 
-    def test_allowlisted_database_requires_a_real_sqlite_header(self):
+    def test_sqlite_header_is_rejected_under_another_extension(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            target = root / "src" / "dq_questionbank_local" / "data" / "synthetic-case.sqlite3"
-            target.parent.mkdir(parents=True)
-            target.write_bytes(b"not a database")
+            target = root / "case.bin"
+            target.write_bytes(b"SQLite format 3\x00")
             self.assertIn(
-                "reviewed database has an invalid SQLite header",
+                "SQLite database content",
                 {rule for _, rule in MODULE.audit(root)},
             )
 

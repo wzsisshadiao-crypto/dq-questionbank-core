@@ -304,10 +304,13 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual(10, info["question_count"])
 
-    def test_loads_bundled_database_case_into_workspace(self):
+    def test_starts_empty_and_loads_synthetic_case_only_on_request(self):
         status, info = self.request("GET", "/api/case")
         self.assertEqual(200, status)
         self.assertEqual(10, info["question_count"])
+        status, listing = self.request("GET", "/api/sets")
+        self.assertEqual(200, status)
+        self.assertEqual([], listing["sets"])
         status, payload = self.request("POST", "/api/case/load")
         self.assertEqual(200, status)
         self.assertEqual("synthetic-database-case", payload["id"])
