@@ -2,6 +2,13 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.2.9] - 2026-12-24
+
+Return from the editor to the original question card on its current results
+page, with keyboard focus restored to Edit question. Show the discarded
+changes message only if the user actually left unsaved edits. No data migration
+is required.
+
 ## [1.2.8] - 2026-12-23
 
 Start a fresh workspace without a packaged database. Open public case builds

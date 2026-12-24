@@ -4,6 +4,7 @@ const state = {
   current: null,
   selectedId: null,
   selectedQuestionIndex: 0,
+  bankReturn: null,
   persisted: false,
   view: "empty",
   subject: "",
@@ -425,6 +426,7 @@ async function refreshList(selectId = state.selectedId) {
 }
 
 function setView(view) {
+  const returningToBank = view === "bank" && state.view === "editor";
   state.view = view;
   emptyState.hidden = view !== "empty";
   for (const [name, element] of Object.entries(viewElements)) element.hidden = name !== view;
@@ -438,6 +440,19 @@ function setView(view) {
   else if (view === "review") renderReviewCenter();
   else if (view === "export") renderExportCenter();
   else if (view === "recycle") renderRecycleBin();
+  if (returningToBank) restoreBankFocus();
+  if (view !== "editor") state.bankReturn = null;
+}
+
+function restoreBankFocus() {
+  const origin = state.bankReturn;
+  if (!origin || origin.collectionId !== state.selectedId) return;
+  const card = [...questionResults.children].find(
+    (item) => item.dataset.questionId === origin.questionId,
+  );
+  const target = card?.querySelector(".question-edit") || searchInput;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest" });
 }
 
 function setFilterOptions(container, selected, values, onSelect) {
@@ -514,6 +529,7 @@ function makeQuestionCard(question, index) {
   const card = document.createElement("article");
   card.className = "question-card";
   card.dataset.questionIndex = String(index);
+  card.dataset.questionId = question.id;
 
   const header = document.createElement("header");
   header.className = "question-header";
@@ -602,10 +618,11 @@ function makeQuestionCard(question, index) {
   paper.addEventListener("click", () => addQuestionToPaper(question.id));
   actions.append(paper);
   const edit = document.createElement("button");
-  edit.className = "expand-btn";
+  edit.className = "expand-btn question-edit";
   edit.type = "button";
   edit.textContent = "Edit question";
   edit.addEventListener("click", () => {
+    state.bankReturn = { collectionId: state.selectedId, questionId: question.id };
     state.selectedQuestionIndex = index;
     editCurrentQuestion();
   });
@@ -1630,6 +1647,7 @@ function populateEditor(payload) {
 }
 
 function renderWorkspace(payload, persisted = true, view = "bank") {
+  state.bankReturn = null;
   stemSearchTicket += 1;
   clearTimeout(stemSearchTimer);
   const collectionChanged = state.selectedId !== payload.id;
@@ -1900,7 +1918,6 @@ document.querySelector("#edit-set").addEventListener("click", () => setView("edi
 document.querySelector("#back-to-bank").addEventListener("click", () => {
   discardEditorChanges();
   setView("bank");
-  setStatus("Unsaved editor changes were discarded.");
 });
 bankNav.addEventListener("click", () => {
   if (state.current) {
