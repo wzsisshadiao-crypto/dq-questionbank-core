@@ -15,13 +15,21 @@ AI 辅助修正和多格式导出。题目内容可以使用中文或其他语�
 需要 Python 3.10 或更新版本。三条路径任选其一：
 
 1. **下载即用**：下载仓库 ZIP 或 clone → 解压 → 双击 `start.bat`（macOS/Linux 运行 `sh start.sh`）；
-2. **pip 安装**：`pip install dq-questionbank-core`，然后运行 `dq-local`（`dq` 命令行工具同包提供）；
+2. **安装 GitHub 发行包**：从 [Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) 下载 wheel，在下载目录执行 `python -m pip install dq_questionbank_core-1.3.0-py3-none-any.whl`，然后运行 `dq-local`（`dq` 命令行工具同包提供）；
 3. **源码终端**：进入仓库目录执行 `python run.py`。
 
 浏览器自动打开 `http://127.0.0.1:8766`——程序仅在本机回环地址启动服务，
 首次启动进入空工作区。点击 **Open public case** 可从 JSON 在内存中生成十道原创合成题，并保存一份可编辑的 JSON 题集。
 所有数据留在你的电脑上。第一次使用的完整走查见
 [Wiki Getting Started](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/wiki/Getting-Started)。
+
+## v1.3.0 从空库开始编辑
+
+1. 选择 **Create collection**，设置题集 ID 和标题。输入题干 `求 $x=3$ 时 $x^2$ 的值。`，在 **Answer → Edit source** 填入 `9`。用 **Add question** 继续录入。
+2. 刷新并确认离开页面，打开侧栏 **Drafts → Restore draft**，点击变更区的题号，可逐题检查新增和修改的内容。按 **Ctrl/Cmd+S** 或点击 **Save changes** 后，题集才写入本机工作区。
+3. 按题号搜回这道题。若另一个标签页已先保存，选择 **Save as copy** 并指定新 ID，或导出草稿后用 **Reload latest** 载入最新版本。新建与导入遇到重名 ID 也会停止写入。
+
+草稿保存在当前浏览器配置中，需使用相同地址、端口和工作区路径。清除站点数据会丢失草稿，共用设备上请及时删除。旧版草稿只能先导出 JSON，核对内容并换用新 ID 后再导入。浏览器存储不可用时请直接保存或导出。
 
 ## 当前可以使用的功能
 

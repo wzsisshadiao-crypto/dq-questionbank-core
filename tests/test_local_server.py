@@ -39,7 +39,7 @@ class LocalServerTests(unittest.TestCase):
         self.server.server_close()
         self.temporary_directory.cleanup()
 
-    def request(self, method, path, payload=None):
+    def request(self, method, path, payload=None, **conditions):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port)
         body = None if payload is None else json.dumps(payload)
         headers = (
@@ -47,8 +47,10 @@ class LocalServerTests(unittest.TestCase):
             if body is None
             else {"Content-Type": "application/json", "Content-Length": str(len(body.encode()))}
         )
-        connection.request(method, path, body=body, headers=headers)
+        connection.request(method, path, body=body, headers={**headers, **conditions})
         response = connection.getresponse()
+        self.etag = response.getheader("ETag")
+        self.scope = response.getheader("X-Workspace-Key")
         data = (
             json.loads(response.read())
             if response.getheader("Content-Type", "").startswith("application/json")
@@ -56,6 +58,37 @@ class LocalServerTests(unittest.TestCase):
         )
         connection.close()
         return response.status, data
+
+    def test_editor_rejects_stale_updates_and_duplicate_creation(self):
+        path = "/api/sets/synthetic-set"
+        original = sample_payload()
+        create = {"If-None-Match": "*"}
+        self.assertEqual(201, self.request("POST", "/api/import", original, **create)[0])
+        first = self.etag
+        self.assertTrue(first)
+        self.assertEqual(200, self.request("GET", path)[0])
+        self.assertEqual(first, self.etag)
+        current = {**original, "title": "Second revision"}
+        self.assertEqual(200, self.request("PUT", path, current, **{"If-Match": first})[0])
+        self.assertNotEqual(first, self.etag)
+        self.assertEqual(412, self.request("PUT", path, original, **{"If-Match": first})[0])
+        self.assertEqual(412, self.request("PUT", path, original, **create)[0])
+        self.assertEqual(412, self.request("POST", "/api/import", original, **create)[0])
+        self.assertEqual((200, current), self.request("GET", path))
+
+    def test_editor_rejects_missing_base_and_different_workspace(self):
+        path = "/api/sets/synthetic-set"
+        self.request("GET", "/api/sets")
+        scope = self.scope
+        self.assertRegex(scope, r"^[0-9a-f]{64}$")
+        for condition in [{"If-Match": '"gone"'}, {"X-Workspace-Key": "other"}]:
+            self.assertEqual(412, self.request("PUT", path, sample_payload(), **condition)[0])
+        self.assertEqual(404, self.request("GET", path)[0])
+        self.assertEqual(
+            412, self.request("POST", "/api/case/load", **{"X-Workspace-Key": "other"})[0]
+        )
+        self.assertEqual([], self.request("GET", "/api/sets")[1]["sets"])
+        self.assertEqual(scope, self.scope)
 
     def test_import_list_and_load(self):
         status, body = self.request("POST", "/api/import", sample_payload())
@@ -138,7 +171,7 @@ class LocalServerTests(unittest.TestCase):
         self.assertIn("function editorValidationIssues", script)
         self.assertIn("function parseEditableContent", script)
         self.assertIn("function setSaveInFlight", script)
-        self.assertIn("beforeunload", script)
+        self.assertIn("dqDraftRecovery.flush()", script)
         self.assertIn("question.choices = rows.map", script)
         self.assertIn('searchScope.value === "all"', script)
         self.assertIn('function scheduleStemSearch()', script)

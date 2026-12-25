@@ -5,13 +5,18 @@
 [![CI](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml/badge.svg)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.2.10-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
+[![Release](https://img.shields.io/badge/release-v1.3.0-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
 [![PyPI](https://img.shields.io/pypi/v/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 [![Downloads](https://img.shields.io/pypi/dm/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 
 ## Current development focus
 
-**v1.2.0 — Search.** The local workspace now offers an opt-in,
+**v1.3.0 — Create, recover and save.** Start a collection from an empty
+workspace, edit structured questions and pick up unfinished work in **Drafts**.
+If two tabs edit one collection, the second writer can save a separate copy.
+[Try the editing workflow](docs/product-workflow.md#6-correct-with-the-editor-center).
+
+Search includes an opt-in
 [SQLite FTS5 stem phrase mode](docs/stem-search.md) with a rebuildable sidecar
 and an explicit substring fallback. The original Contains text mode remains
 the default. Broader search scopes, legally shareable import/LaTeX regression
@@ -71,12 +76,12 @@ points without creating a second API or schema specification.
 | Your situation | Do this |
 |---|---|
 | Just want to see it | Install Python 3.10+, then double-click `start.bat` from a clone or ZIP download (macOS/Linux: `sh start.sh`) |
-| Prefer pip | `pip install dq-questionbank-core` then run `dq-local` |
+| Install from [GitHub Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) | Download the wheel and run `python -m pip install dq_questionbank_core-1.3.0-py3-none-any.whl` then run `dq-local` |
 | From a terminal | `python run.py` in the checkout |
 
 Your browser opens `http://127.0.0.1:8766` into an empty workspace on first launch.
-Choose **Open public case** to load ten original synthetic questions. Your
-data stays in the local `workspace/` directory. First-session walkthrough:
+Choose **Create collection** for a blank editor or **Open public case** for
+ten original synthetic questions. Saved collections stay in the local `workspace/` directory. First-session walkthrough:
 [Wiki Getting Started](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/wiki/Getting-Started).
 To understand the system end to end, read the Wiki's
 [Architecture](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/wiki/Architecture)
@@ -85,6 +90,17 @@ and
 guides.
 
 ## Visual quick start
+
+1. Choose **Create collection** and give it an ID and title. Write a stem
+   such as `Evaluate $x^2$ at $x=3$.` and enter `9` under **Answer → Edit source**.
+2. Refresh, accept the browser warning and open **Drafts → Restore draft**.
+   Jump between edited questions with the change buttons, then use **Save changes** or Ctrl/Cmd+S.
+3. Find the question again by ID. Edit it in two tabs, save one and try
+   saving the other. Choose **Save as copy** with a fresh ID to keep both.
+
+Drafts live in this browser profile on the same origin and workspace path.
+They can be lost when site data is cleared. On shared devices remove drafts
+after use. A draft export can include incomplete fields. Validate it before import.
 
 In **Contains text** mode, choose **Exact ID** or **Exact source title** in
 the **Scope** menu to match the whole value. Matching ignores capitalization

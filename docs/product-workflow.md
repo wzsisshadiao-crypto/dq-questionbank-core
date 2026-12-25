@@ -183,6 +183,31 @@ editing are normalized back into canonical math blocks, and unchanged rich
 blocks are retained. The public editor also exposes explicit saved, unsaved, and
 saving states and warns before leaving the page with pending edits.
 
+#### Editing and recovery
+
+**Create collection** opens a blank question. Edit the stem, answer and
+solution, then use **Add question**. A local browser snapshot follows after
+400 ms of inactivity and on navigation. **Drafts** shows the selected question,
+collection, count and time. A saved collection remains unchanged until **Save
+changes** succeeds. On validation errors, correct the highlighted question
+and retry. If browser storage is unavailable, save directly or export JSON.
+Drafts are unencrypted, may be incomplete and are scoped by browser origin
+and workspace path. Moving a workspace changes the scope. Legacy v1 drafts
+have no workspace identity and can only be exported or deleted.
+
+The local server includes a strong ETag on collection responses. The editor
+sends that tag in `If-Match` for updates and `If-None-Match: *` for creation,
+copying and browser imports. A 412 leaves the existing collection unchanged.
+Use **Save as copy** with an unused ID, or export edits before **Reload latest**.
+The server serializes comparisons and writes in one process. Run a single
+server per workspace. External file writers and older clients making
+unconditional requests are outside this guarantee.
+
+For a reproducible browser check, launch `dq-local --workspace empty-test-dir`
+on a free port with a new directory. With Node, Playwright and Edge available,
+run `node tests/js/editor_workflow.js playwright http://127.0.0.1:8766/`.
+The test creates synthetic collections in the disposable workspace.
+
 **Migration target:** the complete field editor, formula/image/table tooling,
 navigation context, and paper integration.
 

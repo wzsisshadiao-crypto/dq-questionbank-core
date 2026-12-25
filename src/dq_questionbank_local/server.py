@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import mimetypes
 import re
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
@@ -63,6 +65,11 @@ _STATIC_FILES.update(
 )
 
 
+def _revision(payload: dict[str, Any]) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    return f'"{hashlib.sha256(canonical).hexdigest()}"'
+
+
 def create_server(
     workspace: Path,
     host: str = "127.0.0.1",
@@ -78,6 +85,8 @@ def create_server(
 
     class WorkspaceHandler(_Handler):
         workspace_storage = storage
+        workspace_key = hashlib.sha256(str(storage.root.resolve()).encode()).hexdigest()
+        write_lock = threading.Lock()
         public_case = case
         stem_search_index = stem_search
 
@@ -86,6 +95,8 @@ def create_server(
 
 class _Handler(BaseHTTPRequestHandler):
     workspace_storage: WorkspaceStorage
+    workspace_key: str
+    write_lock: threading.Lock
     public_case: CaseDatabase
     stem_search_index: StemSearchIndex
     server_version = "DQQuestionBankLocal/0.1"
@@ -134,7 +145,11 @@ class _Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         if path == "/api/case/load":
-            self._load_public_case()
+            if self.headers.get("X-Workspace-Key", self.workspace_key) != self.workspace_key:
+                self._send_error(HTTPStatus.PRECONDITION_FAILED, "Workspace changed. Reload.")
+                return
+            with self.write_lock:
+                self._load_public_case()
             return
         if path != "/api/import":
             self._send_error(HTTPStatus.NOT_FOUND, "Not found.")
@@ -169,7 +184,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (CaseDatabaseError, ValidationError, ValueError, OSError) as exc:
             self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
             return
-        self._send_json(HTTPStatus.OK, payload)
+        self._send_json(HTTPStatus.OK, payload, revision=True)
 
     def _serve_set(self, question_set_id: str) -> None:
         try:
@@ -180,22 +195,45 @@ class _Handler(BaseHTTPRequestHandler):
         except (ValueError, OSError, json.JSONDecodeError):
             self._send_error(HTTPStatus.BAD_REQUEST, "Question set cannot be read safely.")
             return
-        self._send_json(HTTPStatus.OK, payload)
+        self._send_json(HTTPStatus.OK, payload, revision=True)
 
     def _save_request(self, expected_id: str | None, status: HTTPStatus) -> None:
         try:
             payload = self._read_request_json()
             if expected_id is not None and payload.get("id") != expected_id:
                 raise ValidationError("The request id does not match the URL.")
-            self.workspace_storage.save(payload)
-            self.stem_search_index.invalidate(payload["id"])
+            # Compare and replace as a single operation across this server's handlers.
+            with self.write_lock:
+                if not self._matches_preconditions(payload.get("id")):
+                    self._send_error(
+                        HTTPStatus.PRECONDITION_FAILED,
+                        "Collection changed or ID already in use. Save a copy or reload.",
+                    )
+                    return
+                self.workspace_storage.save(payload)
+                self.stem_search_index.invalidate(payload["id"])
         except (ValidationError, ValueError) as exc:
             self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
             return
         except OSError:
             self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, "Unable to save question set.")
             return
-        self._send_json(status, payload)
+        self._send_json(status, payload, revision=True)
+
+    def _matches_preconditions(self, identifier: str | None) -> bool:
+        if self.headers.get("X-Workspace-Key", self.workspace_key) != self.workspace_key:
+            return False
+        expected = self.headers.get("If-Match")
+        create_only = self.headers.get("If-None-Match") == "*"
+        if expected is None and not create_only:
+            return True
+        if not identifier or not isinstance(identifier, str):
+            raise ValidationError("A collection ID is required.")
+        if not self.workspace_storage.contains(identifier):
+            return expected is None
+        if create_only:
+            return False
+        return expected == _revision(self.workspace_storage.load(identifier))
 
     def _read_request_json(self) -> dict[str, Any]:
         content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
@@ -242,10 +280,15 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
-    def _send_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
+    def _send_json(
+        self, status: HTTPStatus, payload: dict[str, Any], *, revision: bool = False
+    ) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("X-Workspace-Key", self.workspace_key)
+        if revision:
+            self.send_header("ETag", _revision(payload))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
