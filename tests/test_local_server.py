@@ -234,7 +234,7 @@ class LocalServerTests(unittest.TestCase):
         self.assertIn(
             'question.source?.year ?? question.metadata?.year ?? ""', script
         )
-        self.assertIn("String(questionYear) === year", script)
+        self.assertIn("String(questionYear) !== year", script)
         self.assertIn("yearInput.addEventListener(\"input\", applyQuestionFilters)", script)
         self.assertIn("No questions match these filters.", script)
 

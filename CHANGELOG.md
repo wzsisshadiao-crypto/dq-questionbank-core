@@ -2,6 +2,12 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.2.10] - 2026-12-25
+
+Add exact question ID and source title scopes in the local question bank.
+Whole-value matches ignore capitalization and surrounding spaces, work with
+existing filters, and require no workspace migration.
+
 ## [1.2.9] - 2026-12-24
 
 Return from the editor to the original question card on its current results
