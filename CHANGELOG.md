@@ -2,6 +2,16 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.3.0] - 2026-12-26
+
+- Start a blank collection directly from an empty workspace. Save with
+  Ctrl/Cmd+S, find invalid fields across questions and retain search filters.
+- Recover multi-question browser drafts from the sidebar, including work
+  before the first save. Export, discard or save a copy under a fresh ID.
+- Guard local editor writes with revision checks and prevent the browser
+  importer from replacing an existing ID. Existing JSON needs no migration.
+  Export older browser drafts manually before clearing site data or downgrading.
+
 ## [1.2.10] - 2026-12-25
 
 Add exact question ID and source title scopes in the local question bank.

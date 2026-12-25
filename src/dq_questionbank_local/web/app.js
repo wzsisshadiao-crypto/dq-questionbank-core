@@ -18,6 +18,7 @@ const state = {
   recycleIds: [],
   importSummary: null,
   editorDirty: false,
+  revision: null,
   saveInFlight: false,
   stemSearchIds: null,
   stemSearchPhase: "idle",
@@ -104,7 +105,7 @@ function newQuestion(number) {
     id: `q-${number}`,
     type: "short_answer",
     language: "en",
-    stem: { blocks: [{ type: "text", text: "Write a synthetic answer.", language: "en" }] },
+    stem: { blocks: [] },
   };
 }
 
@@ -380,11 +381,23 @@ function setStatus(message, isError = false) {
   status.classList.toggle("error", isError);
 }
 
+const revisions = new WeakMap();
+let workspaceKey = null;
+
 async function request(path, options = {}) {
+  if (workspaceKey) options.headers = { ...options.headers, "X-Workspace-Key": workspaceKey };
   const fetcher = typeof fetchWithRetries === "function" ? fetchWithRetries : fetch;
   const response = await fetcher(path, options);
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || "Request failed.");
+  const body = await response.json();
+  if (!response.ok) {
+    throw Object.assign(new Error(body.error || "Request failed."), { status: response.status });
+  }
+  const key = response.headers.get("X-Workspace-Key");
+  if (!key || (workspaceKey && key !== workspaceKey)) throw new Error("Workspace changed. Reload this page.");
+  workspaceKey = key;
+  const revision = response.headers.get("ETag");
+  if (body.questions && !revision) throw new Error("Missing collection revision. Reload and retry.");
+  if (revision) revisions.set(body, revision);
   return body;
 }
 
@@ -427,6 +440,10 @@ async function refreshList(selectId = state.selectedId) {
 
 function setView(view) {
   const returningToBank = view === "bank" && state.view === "editor";
+  if (state.view === "editor" && view !== "editor" && state.editorDirty) {
+    if (!dqDraftRecovery.flush()) return;
+    setStatus("Draft kept. The bank shows the saved version until you save changes.");
+  }
   state.view = view;
   emptyState.hidden = view !== "empty";
   for (const [name, element] of Object.entries(viewElements)) element.hidden = name !== view;
@@ -628,7 +645,14 @@ function makeQuestionCard(question, index) {
   edit.textContent = "Edit question";
   edit.addEventListener("click", () => {
     state.bankReturn = { collectionId: state.selectedId, questionId: question.id };
-    state.selectedQuestionIndex = index;
+    const editedIndex = state.editorDirty ? [...questionList.children].findIndex(
+      card => JSON.parse(card.dataset.original).id === question.id || card.querySelector(".question-id").value === question.id,
+    ) : index;
+    if (editedIndex < 0) {
+      setStatus("This question was removed in your draft. Save or discard your edits first.", true);
+      return;
+    }
+    state.selectedQuestionIndex = editedIndex;
     editCurrentQuestion();
   });
   actions.append(edit);
@@ -1134,21 +1158,16 @@ function updateEditorAudit() {
 
 function setEditorDirty(dirty) {
   state.editorDirty = dirty;
+  if (dirty) dqDraftRecovery.schedule();
   const saveState = document.querySelector("#editor-save-state");
   if (!saveState) return;
   saveState.classList.toggle("unsaved", dirty);
   saveState.lastChild.textContent = dirty ? " Unsaved" : " Saved";
 }
 
-function discardEditorChanges(message = "Unsaved editor changes were discarded.") {
-  if (state.view !== "editor" || !state.editorDirty) return false;
-  populateEditor(state.current);
-  setStatus(message);
-  return true;
-}
-
 function setSaveInFlight(inFlight) {
   state.saveInFlight = inFlight;
+  document.querySelector(".app-shell").inert = inFlight;
   const button = editorForm.querySelector('button[type="submit"]');
   if (!button) return;
   button.disabled = inFlight;
@@ -1560,6 +1579,7 @@ function addQuestion(question, index = questionList.children.length) {
       return;
     }
     card.remove();
+    setEditorDirty(true);
     state.selectedQuestionIndex = Math.min(state.selectedQuestionIndex, questionList.children.length - 1);
     renumberQuestions();
     updateEditorSelection();
@@ -1596,9 +1616,11 @@ function updateEditorSelection() {
   document.querySelector("#previous-question").disabled = state.selectedQuestionIndex === 0;
   document.querySelector("#next-question").disabled = state.selectedQuestionIndex >= cards.length - 1;
   for (const button of document.querySelectorAll(".remove-question")) button.disabled = cards.length === 1;
-  const question = state.current?.questions?.[state.selectedQuestionIndex];
-  document.querySelector("#editor-context-id").textContent = question?.id || "Not loaded";
-  document.querySelector("#editor-context-source").textContent = question?.source?.title || "Not provided";
+  const selectedCard = cards[state.selectedQuestionIndex];
+  document.querySelector("#editor-context-id").textContent =
+    selectedCard?.querySelector(".question-id").value || "Untitled question";
+  document.querySelector("#editor-context-source").textContent =
+    selectedCard?.querySelector(".question-source-title").value || "Not provided";
   setActiveEditorField("stem");
 }
 
@@ -1638,9 +1660,11 @@ window.addEventListener(
   { passive: true },
 );
 
-function populateEditor(payload) {
+function populateEditor(payload, restoring = false) {
   document.querySelector("#editor-title").textContent = payload.title;
   document.querySelector("#set-id").value = payload.id;
+  document.querySelector("#set-id").readOnly = Boolean(state.revision);
+  document.querySelector(".collection-settings").open = !state.revision;
   document.querySelector("#set-title").value = payload.title;
   document.querySelector("#set-description").value = payload.description || "";
   questionList.replaceChildren();
@@ -1648,10 +1672,13 @@ function populateEditor(payload) {
   renumberQuestions();
   updateEditorSelection();
   setEditorDirty(false);
+  if (!restoring) dqDraftRecovery.captureBaseline();
   updateEditorAudit();
 }
 
 function renderWorkspace(payload, persisted = true, view = "bank") {
+  if (!dqDraftRecovery.park()) return false;
+  state.revision = revisions.get(payload) || null;
   state.bankReturn = null;
   stemSearchTicket += 1;
   clearTimeout(stemSearchTimer);
@@ -1665,9 +1692,10 @@ function renderWorkspace(payload, persisted = true, view = "bank") {
   state.qualityFindings = [];
   state.qualityHasRun = false;
   if (collectionChanged) {
+    state.selectedQuestionIndex = 0;
     state.paperQuestionIds = [];
     state.reviewedQuestionIds = [];
-state.recycleIds = [];
+    state.recycleIds = [];
   }
   for (const navigation of [paperNav, editorNav, dataNav, qualityNav]) navigation.disabled = false;
   document.querySelector("#review-nav").disabled = false;
@@ -1685,6 +1713,7 @@ state.recycleIds = [];
   renderBank(payload);
   setView(view);
   setStatus("");
+  return true;
 }
 
 async function loadSet(id) {
@@ -1845,47 +1874,117 @@ async function loadDatabaseCase() {
   }
 }
 
-document.querySelector("#new-set").addEventListener("click", () => {
-  renderWorkspace({
-    schema_version: "1.0",
-    id: "new-question-set",
-    title: "New question set",
-    language: "en",
+function startCollection() {
+  let id = "new-question-set";
+  for (let number = 2; state.sets.some(item => item.id === id); number++) {
+    id = "new-question-set-" + number;
+  }
+  if (!renderWorkspace({
+    schema_version: "1.0", id, title: "New question set", language: "en",
     questions: [newQuestion(1)],
-  }, false, "editor");
-});
+  }, false, "editor")) return;
+  document.querySelector(".collection-settings").open = true;
+  questionList.querySelector(".editor-source-toggle").click();
+}
+document.querySelector("#new-set").addEventListener("click", startCollection);
+document.querySelector("#empty-new-set").addEventListener("click", startCollection);
 document.querySelector("#add-question").addEventListener("click", () => {
-  addQuestion(newQuestion(questionList.children.length + 1));
+  const ids = new Set([...questionList.querySelectorAll(".question-id")].map(node => node.value.trim()));
+  let next = questionList.children.length + 1;
+  while (ids.has("q-" + next)) next++;
+  addQuestion(newQuestion(next));
   state.selectedQuestionIndex = questionList.children.length - 1;
   renumberQuestions();
   updateEditorSelection();
+  setEditorDirty(true);
+  questionList.lastElementChild.querySelector(".editor-source-toggle").click();
 });
-editorForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (state.saveInFlight) return;
+
+// Reveal the first invalid control even when its question or source is collapsed.
+function validateForm() {
+  const invalid = editorForm.querySelector(":invalid");
+  if (!invalid) return true;
+  const card = invalid.closest(".edit-question-card");
+  if (card) {
+    state.selectedQuestionIndex = Number(card.dataset.questionIndex);
+    updateEditorSelection();
+    if (invalid.matches("textarea")) {
+      invalid.closest(".editor-field:not(.source-open)")?.querySelector(".editor-source-toggle")?.click();
+    }
+  } else {
+    document.querySelector(".collection-settings").open = true;
+  }
+  invalid.reportValidity();
+  return false;
+}
+
+async function saveEditor(copyId = null) {
+  if (state.saveInFlight || !validateForm()) return;
+  dqDraftRecovery.flush();
   setSaveInFlight(true);
   try {
     const payload = collectPayload();
     const editorIssues = editorValidationIssues(payload);
     if (editorIssues.length) {
       runQualityChecks();
-      throw new Error(`Resolve editor validation issues before saving: ${editorIssues[0]}`);
+      throw new Error('Resolve editor validation issues before saving: ' + editorIssues[0]);
     }
-    if (state.persisted && state.selectedId !== payload.id) {
+    if (state.revision && state.selectedId !== payload.id) {
       throw new Error("Collection ID cannot be changed after saving. Create a new collection to use a different ID.");
     }
-    const saved = await request(`/api/sets/${encodeURIComponent(payload.id)}`, {
+    if (copyId) payload.id = copyId;
+    const updating = !copyId && state.revision;
+    const saved = await request('/api/sets/' + encodeURIComponent(payload.id), {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(updating ? { "If-Match": state.revision } : { "If-None-Match": "*" }),
+      },
       body: JSON.stringify(payload),
     });
-    renderWorkspace(saved);
-    await refreshList(saved.id);
-    setStatus("Changes saved locally.");
+    if (!revisions.has(saved) || saved.id !== payload.id || !Array.isArray(saved.questions)) {
+      throw new Error("Invalid save response. Check the collection before retrying.");
+    }
+    dqDraftRecovery.reset(true);
+    setEditorDirty(false);
+    if (updating) {
+      state.current = saved;
+      state.persisted = true;
+      state.revision = revisions.get(saved);
+      state.qualityHasRun = false;
+      state.qualityFindings = [];
+      populateEditor(saved);
+      renderBank(saved);
+      if (searchMode.value === "stem-phrase") scheduleStemSearch();
+      setView("bank");
+    } else {
+      renderWorkspace(saved);
+    }
+    try {
+      await refreshList(saved.id);
+      setStatus("Saved " + saved.id + " locally.");
+    } catch {
+      setStatus("Collection saved. Reload to refresh the collection list.", true);
+    }
   } catch (error) {
+    if (error.status === 412 && state.revision && !copyId) dqDraftRecovery.markConflict();
+    else if (error.status === 412) error.message = "Choose a different ID. This ID is already in use.";
     setStatus(error.message, true);
   } finally {
     setSaveInFlight(false);
+  }
+}
+
+editorForm.noValidate = true;
+editorForm.addEventListener("submit", event => {
+  event.preventDefault();
+  saveEditor();
+});
+window.addEventListener("keydown", event => {
+  if (state.view === "editor" && (event.ctrlKey || event.metaKey)
+      && event.key.toLowerCase() === "s" && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    saveEditor();
   }
 });
 document.querySelector("#import-file").addEventListener("change", async (event) => {
@@ -1896,7 +1995,7 @@ document.querySelector("#import-file").addEventListener("change", async (event) 
     const targetView = state.view === "import" ? "import" : "bank";
     const saved = await request("/api/import", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "If-None-Match": "*" },
       body: JSON.stringify(payload),
     });
     renderWorkspace(saved, true, targetView);
@@ -1921,23 +2020,19 @@ document.querySelector("#empty-load-case").addEventListener("click", loadDatabas
 document.querySelector("#export-set").addEventListener("click", exportCurrentSet);
 document.querySelector("#edit-set").addEventListener("click", () => setView("editor"));
 document.querySelector("#back-to-bank").addEventListener("click", () => {
-  discardEditorChanges();
   setView("bank");
 });
 bankNav.addEventListener("click", () => {
   if (state.current) {
-    discardEditorChanges();
     setView("bank");
   }
 });
 paperNav.addEventListener("click", () => {
   if (state.current) {
-    discardEditorChanges();
     setView("paper");
   }
 });
 importNav.addEventListener("click", () => {
-  discardEditorChanges();
   setView("import");
 });
 editorNav.addEventListener("click", () => {
@@ -1949,34 +2044,29 @@ editorNav.addEventListener("click", () => {
 });
 dataNav.addEventListener("click", () => {
   if (state.current) {
-    discardEditorChanges();
     setView("data");
   }
 });
 qualityNav.addEventListener("click", () => {
   if (state.current) {
-    discardEditorChanges();
     setView("quality");
     runQualityChecks();
   }
 });
 reviewNav.addEventListener("click", () => {
   if (state.current) {
-    discardEditorChanges();
     setView("review");
   }
   setMoreMenu(false);
 });
 exportNav.addEventListener("click", () => {
   if (state.current) {
-    discardEditorChanges();
     setView("export");
   }
   setMoreMenu(false);
 });
 recycleNav.addEventListener("click", () => {
   if (state.current) {
-    discardEditorChanges();
     setView("recycle");
   }
   setMoreMenu(false);
@@ -2195,12 +2285,7 @@ questionList.addEventListener("change", (event) => {
   setEditorDirty(true);
 });
 editorForm.addEventListener("input", (event) => {
-  if (!event.target.closest("#question-list")) setEditorDirty(true);
-});
-window.addEventListener("beforeunload", (event) => {
-  if (!state.editorDirty || state.saveInFlight) return;
-  event.preventDefault();
-  event.returnValue = "";
+  if (event.target.closest(".collection-settings")) setEditorDirty(true);
 });
 document.querySelector("#editor-run-quality").addEventListener("click", runQualityChecks);
 document.querySelector("#editor-open-quality").addEventListener("click", () => {
@@ -2224,11 +2309,18 @@ document.querySelector("#theme-toggle").addEventListener("click", (event) => {
 });
 
 async function initialize() {
-  const [sets, caseInfo] = await Promise.all([refreshList(), request("/api/case")]);
+  const sets = await refreshList();
+  dqDraftRecovery.init(workspaceKey);
+  if (sets.length) await loadSet(sets[0].id);
+  document.querySelector(".app-shell").inert = false;
+  const caseInfo = await request("/api/case");
   document.querySelector("#case-panel").hidden = false;
   document.querySelector("#case-title").textContent = caseInfo.title;
   document.querySelector("#case-detail").textContent = `${caseInfo.question_count} questions · ${caseInfo.license}`;
-  if (sets.length) await loadSet(sets[0].id);
 }
 
-initialize().catch((error) => setStatus(error.message, true));
+document.querySelector(".app-shell").inert = true;
+initialize().catch((error) => {
+  document.querySelector(".app-shell").inert = false;
+  setStatus(error.message, true);
+});

@@ -62,7 +62,10 @@ class DraftRecoveryContractTests(unittest.TestCase):
         self.assertIn("Restore draft", script)
         self.assertIn("Discard draft", script)
         self.assertIn('window.addEventListener("beforeunload"', script)
-        self.assertIn("!removeQuestionButton.isConnected", script)
+        self.assertIn("dq-questionbank:draft:v2:", script)
+        self.assertIn('id="draft-dialog"', page)
+        self.assertIn('id="empty-new-set"', page)
+        self.assertIn('id="copy-draft"', page)
 
 
 if __name__ == "__main__":

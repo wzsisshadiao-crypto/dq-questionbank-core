@@ -17,6 +17,7 @@
           <button id="paper-nav" class="menu-item" type="button" disabled>Paper Center</button>
           <button id="import-nav" class="menu-item" type="button">Import Center</button>
           <button id="editor-nav" class="menu-item" type="button" disabled>Editor Center</button>
+          <button id="drafts-nav" class="menu-item" type="button">Drafts <span id="draft-count">0</span></button>
           <button id="data-nav" class="menu-item" type="button" disabled>Bank Data</button>
           <button id="quality-nav" class="menu-item" type="button" disabled>Quality Center</button>
           <div id="more-nav" class="more-nav">
@@ -38,9 +39,10 @@
         <section id="empty-state" class="empty-state">
           <span class="eyebrow">QUESTION BANK</span>
           <h1>Open a local collection</h1>
-          <p>Load the reviewed database case or import a canonical question-set JSON file.</p>
+          <p>Start with a blank collection, import JSON or explore ten synthetic questions.</p>
           <div class="empty-actions">
-            <button id="empty-load-case" class="action-btn primary" type="button">Open public case</button>
+            <button id="empty-new-set" class="action-btn primary" type="button">Create collection</button>
+            <button id="empty-load-case" class="action-btn secondary" type="button">Open public case</button>
             <label class="action-btn secondary" for="import-file">Import JSON</label>
           </div>
           <p id="case-load-error" class="case-load-error" hidden></p>
@@ -245,10 +247,22 @@
               <button class="action-btn primary" type="submit">Save changes</button>
             </div>
           </section>
+          <section class="card draft-strip" id="draft-strip" hidden aria-label="Editing session">
+            <div>
+              <strong id="draft-status" role="status"></strong>
+              <p id="draft-detail"></p>
+              <nav id="edited-questions" aria-label="Jump to edited questions"></nav>
+            </div>
+            <div class="view-actions">
+              <button type="button" class="action-btn secondary" id="download-draft">Export draft</button>
+              <button type="button" class="action-btn secondary" id="discard-edits">Discard edits</button>
+              <button type="button" class="action-btn primary" id="copy-draft">Save as copy</button>
+            </div>
+          </section>
           <details class="card collection-settings">
             <summary>Collection settings</summary>
             <section class="metadata-grid">
-            <label>Collection ID<input id="set-id" required pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,127}" autocomplete="off"></label>
+            <label>Collection ID<input id="set-id" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,127}" autocomplete="off"></label>
             <label>Title<input id="set-title" required></label>
             <label class="full">Description<textarea id="set-description" rows="2"></textarea></label>
             </section>
@@ -345,13 +359,22 @@
         </footer>
       </form>
     </dialog>
+    <dialog class="draft-dialog" id="draft-dialog" aria-labelledby="draft-heading">
+      <header>
+        <h2 id="draft-heading">Browser drafts</h2>
+        <form method="dialog"><button class="action-btn secondary">Close</button></form>
+      </header>
+      <p>Drafts stay in this browser profile. Save changes in the editor to update your workspace.</p>
+      <div id="draft-list"></div>
+      <p role="status" id="draft-error"></p>
+    </dialog>
     <script src="/vendor/katex/katex.min.js"></script>
     <script src="/fetch_with_retries.js"></script>
     <script src="/pagination.js"></script>
     <script src="/formula.js"></script>
     <script src="/rich_edit.js"></script>
     <script src="/table_edit.js"></script>
-    <script src="/app.js"></script>
     <script src="/draft_recovery.js"></script>
+    <script src="/app.js"></script>
   </body>
 </html>

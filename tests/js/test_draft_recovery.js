@@ -134,4 +134,21 @@ check("beforeunload leaves clean state alone", () => {
   assert.equal(event.prevented, false);
 });
 
+check("two draft slots for one collection can be cleared independently", () => {
+  const payload = { id: "set-a", questions: [{ id: "q-2" }] };
+  recovery.writeDraft("first", payload, { base: '"first"', index: 0 });
+  recovery.writeDraft("second", payload, { base: '"second"', index: 1 });
+  recovery.clearDraft("first");
+  assert.equal(recovery.readDraft("second").base, '"second"');
+  assert.equal(recovery.readDraft("second").index, 1);
+});
+
+check("storage quota failures preserve the previous snapshot", () => {
+  const original = localStorage.setItem;
+  localStorage.setItem = () => { throw new Error("quota"); };
+  assert.equal(recovery.writeDraft("second", { questions: [] }), false);
+  localStorage.setItem = original;
+  assert.equal(recovery.readDraft("second").base, '"second"');
+});
+
 console.log(`draft recovery checks passed (${checks})`);

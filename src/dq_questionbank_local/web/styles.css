@@ -656,3 +656,44 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); outline: 
 .table-edit-grid .table-caption-input {
   width: 100%;
 }
+
+/* Browser drafts and the editor's pending-change controls */
+#draft-count { background: var(--nav-hover); border-radius: 12px; padding: 2px 8px; }
+.draft-dialog {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  max-height: 80vh;
+  padding: 20px;
+  width: min(680px, 94vw);
+}
+.draft-dialog::backdrop { background: rgba(5, 11, 25, .68); }
+.draft-dialog header, .draft-strip, .draft-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+.draft-dialog h2 { font-size: 18px; margin: 0; }
+.draft-dialog p, .draft-strip p { font-size: 13px; margin: 4px 0; opacity: .8; }
+.draft-dialog .view-actions, .draft-strip .view-actions, .editor-toolbar-actions { flex-wrap: wrap; }
+.draft-row { border-top: 1px solid var(--line); padding: 16px 0; }
+.draft-row strong, .draft-strip strong { font-size: 14px; overflow-wrap: anywhere; }
+.draft-strip { border-left: 3px solid var(--blue); margin-bottom: 12px; padding: 10px 14px; }
+.draft-strip.warning { border-left-color: var(--amber); }
+#edited-questions { display: flex; flex-wrap: wrap; gap: 4px; max-height: 90px; overflow: auto; }
+#edited-questions button {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 12px;
+  min-height: 28px;
+  padding: 3px 9px;
+}
+#edited-questions button:hover { border-color: var(--blue); }
+#draft-error, .draft-strip.warning strong { color: var(--danger); }
+#discard-edits, .draft-row .discard { color: var(--danger); }
