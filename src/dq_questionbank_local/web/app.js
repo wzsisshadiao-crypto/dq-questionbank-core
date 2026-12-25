@@ -484,7 +484,25 @@ function renderFilters() {
 }
 
 function matchesFilters(question) {
+  const year = yearInput.value.trim();
+  const questionYear = question.source?.year ?? question.metadata?.year ?? "";
+  if ((year && String(questionYear) !== year)
+    || (state.subject && question.subject !== state.subject)
+    || (state.type && question.type !== state.type)) return false;
+
   const search = searchInput.value.trim().toLocaleLowerCase();
+  if (!search) return true;
+  if (searchMode.value === "stem-phrase") {
+    if (state.stemSearchPhase === "ready") return state.stemSearchIds.has(question.id);
+    return state.stemSearchPhase === "local-fallback"
+      && stemText(question).toLocaleLowerCase().includes(search);
+  }
+  if (searchScope.value === "exact-id") {
+    return question.id?.trim().toLocaleLowerCase() === search;
+  }
+  if (searchScope.value === "exact-source-title") {
+    return question.source?.title?.trim().toLocaleLowerCase() === search;
+  }
   const fields = {
     id: [question.id],
     source: [question.source?.title, question.source?.author, question.source?.attribution, question.source?.locator],
@@ -501,20 +519,7 @@ function matchesFilters(question) {
     ...scopedValues,
     ...(searchScope.value === "all" ? [question.subject, question.type, question.metadata?.question_category] : []),
   ].filter(Boolean).join(" ").toLocaleLowerCase();
-  let searchMatches = !search || searchable.includes(search);
-  if (searchMode.value === "stem-phrase" && search) {
-    searchMatches = state.stemSearchPhase === "ready"
-      ? state.stemSearchIds.has(question.id)
-      : state.stemSearchPhase === "local-fallback"
-        ? stemText(question).toLocaleLowerCase().includes(search)
-        : false;
-  }
-  const year = yearInput.value.trim();
-  const questionYear = question.source?.year ?? question.metadata?.year ?? "";
-  return searchMatches
-    && (!year || String(questionYear) === year)
-    && (!state.subject || question.subject === state.subject)
-    && (!state.type || question.type === state.type);
+  return searchable.includes(search);
 }
 
 function appendTextElement(container, className, text) {
