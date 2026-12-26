@@ -15,9 +15,10 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .case_database import CaseDatabase, CaseDatabaseError, SyntheticCaseDatabase
+from .document_import import convert_document
 from .stem_search import StemSearchIndex
 from .storage import WorkspaceStorage
-from .validation import ValidationError
+from .validation import ValidationError, validate_question_set
 
 _MAX_BODY_BYTES = 5 * 1024 * 1024
 _SET_ROUTE = re.compile(r"^/api/sets/([^/]+)$")
@@ -47,6 +48,8 @@ _KATEX_FONT_FILES = {
 _STATIC_FILES = {
     "/": "index.html",
     "/app.js": "app.js",
+    "/embedded_image.js": "embedded_image.js",
+    "/import_review.js": "import_review.js",
     "/draft_recovery.js": "draft_recovery.js",
     "/fetch_with_retries.js": "fetch_with_retries.js",
     "/formula.js": "formula.js",
@@ -151,6 +154,12 @@ class _Handler(BaseHTTPRequestHandler):
             with self.write_lock:
                 self._load_public_case()
             return
+        if path == "/api/import/preview":
+            self._preview_import()
+            return
+        if path == "/api/import/document":
+            self._preview_import(convert=True)
+            return
         if path != "/api/import":
             self._send_error(HTTPStatus.NOT_FOUND, "Not found.")
             return
@@ -197,6 +206,35 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self._send_json(HTTPStatus.OK, payload, revision=True)
 
+    def _preview_import(self, *, convert: bool = False) -> None:
+        """Check a candidate without creating a collection or touching the search index."""
+        try:
+            if convert:
+                source = self._read_request_body("application/octet-stream")
+                payload = convert_document(
+                    source,
+                    self.headers.get("X-DQ-Format", ""),
+                    self.headers.get("X-DQ-Collection", "document"),
+                )
+            else:
+                payload = self._read_request_json()
+            validate_question_set(payload)
+            if not payload["questions"]:
+                raise ValidationError("Choose a collection with at least one question.")
+            exists = self.workspace_storage.contains(payload["id"])
+        except (ValueError, TypeError, RecursionError) as exc:
+            self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
+            return
+        summary: dict[str, Any] = {"id_exists": exists, "count": len(payload["questions"])}
+        if convert:
+            if len(json.dumps(payload, ensure_ascii=False).encode("utf-8")) > _MAX_BODY_BYTES:
+                self._send_error(
+                    HTTPStatus.BAD_REQUEST, "Converted collection exceeds 5 MiB. Split the file."
+                )
+                return
+            summary["candidate"] = payload
+        self._send_json(HTTPStatus.OK, summary)
+
     def _save_request(self, expected_id: str | None, status: HTTPStatus) -> None:
         try:
             payload = self._read_request_json()
@@ -235,10 +273,10 @@ class _Handler(BaseHTTPRequestHandler):
             return False
         return expected == _revision(self.workspace_storage.load(identifier))
 
-    def _read_request_json(self) -> dict[str, Any]:
+    def _read_request_body(self, expected_type: str) -> bytes:
         content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-        if content_type != "application/json":
-            raise ValidationError("Content-Type must be application/json.")
+        if content_type != expected_type:
+            raise ValidationError(f"Content-Type must be {expected_type}.")
         content_length = self.headers.get("Content-Length")
         if content_length is None:
             raise ValidationError("Content-Length is required.")
@@ -248,8 +286,12 @@ class _Handler(BaseHTTPRequestHandler):
             raise ValidationError("Content-Length is invalid.") from exc
         if size < 1 or size > _MAX_BODY_BYTES:
             raise ValidationError("Request body must be between 1 byte and 5 MiB.")
+        return self.rfile.read(size)
+
+    def _read_request_json(self) -> dict[str, Any]:
+        data = self._read_request_body("application/json")
         try:
-            payload = json.loads(self.rfile.read(size).decode("utf-8"))
+            payload = json.loads(data.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValidationError("Request body must be valid UTF-8 JSON.") from exc
         if not isinstance(payload, dict):

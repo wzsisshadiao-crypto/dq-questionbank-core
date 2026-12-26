@@ -101,7 +101,19 @@ function testTableWithoutTableEditStillFlattens() {
   assert.match(split.text, /\[\[table-1\]\]/);
 }
 
+function testImageKeepsItsBlockAndPositionAcrossTextEdits() {
+  const image = { type: "image", asset_id: "synthetic", alt_text: "Grid" };
+  const split = dq.splitEditableContent({ blocks: [image, { type: "text", text: "Caption" }] });
+  assert.equal(split.text, "[[image-1]]Caption");
+  const merged = dq.mergeEditableContent(
+    "Before [[image-1]] after", split.tables, "en", split.images
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(merged.blocks[1])), image);
+  assert.equal(merged.blocks[2].text, " after");
+}
+
 function main() {
+  testImageKeepsItsBlockAndPositionAcrossTextEdits();
   testSplitLeavesMarkers();
   testRoundTripKeepsTablesIntact();
   testEditedCellsCarryThrough();

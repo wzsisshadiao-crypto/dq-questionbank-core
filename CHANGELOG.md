@@ -2,6 +2,18 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.4.0]
+
+- Open canonical JSON, DQ Markdown, simple LaTeX and convention-based Word
+  files in the local app. Preview questions, choose the ones to keep, check
+  embedded images, and confirm a new collection.
+- Edit source titles, years and locators before importing. Fill compatible
+  blanks and keep existing attribution. Find saved questions by ID, source
+  or year. Resolve duplicate collection IDs without overwriting.
+- Display embedded raster images in the question bank and preserve their
+  blocks when editing the surrounding text. Existing JSON needs no migration.
+  Export imported collections before reverting to v1.3.0.
+
 ## [1.3.0] - 2026-12-26
 
 - Start a blank collection directly from an empty workspace. Save with

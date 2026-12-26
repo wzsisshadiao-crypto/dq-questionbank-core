@@ -1,5 +1,6 @@
 include CHANGELOG.md CONTRIBUTING.md LICENSE OPEN_SOURCE_BOUNDARY.md README.md README.zh-CN.md
 recursive-include docs *.json *.md *.png
+include examples/sample_questions.json
 recursive-include schema *.json
 recursive-include scripts *.py
 recursive-include tests *.js *.json *.md *.py *.tex
