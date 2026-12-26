@@ -220,13 +220,23 @@ function renderTable(container, block) {
   container.append(figure);
 }
 
-function renderStructuredContent(container, content) {
+function renderStructuredContent(container, content, assets = []) {
   container.replaceChildren();
   for (const block of content?.blocks || []) {
     if (block.type === "line_break") {
       container.append(document.createElement("br"));
     } else if (block.type === "table") {
       renderTable(container, block);
+    } else if (block.type === "image") {
+      const asset = assets.find(item => item.id === block.asset_id);
+      const label = block.alt_text || "Image " + block.asset_id;
+      const fallback = document.createElement("span");
+      fallback.className = "content-image";
+      fallback.textContent = label;
+      container.append(fallback);
+      if (asset) {
+        dqEmbeddedImage(asset, fallback, label, canvas => fallback.replaceWith(canvas));
+      }
     } else if (block.type === "code") {
       const code = document.createElement("pre");
       code.className = "content-code";
@@ -286,7 +296,7 @@ function makeChoiceRow(choice = {}, language = "en") {
   content.className = "choice-content";
   content.required = true;
   content.rows = 2;
-  content.value = contentText(choice.content);
+  content.value = splitEditableField(choice.content).text;
   content.setAttribute("aria-label", `Choice ${choice.id || "option"} content`);
   const formula = document.createElement("button");
   formula.className = "icon-button choice-formula-insert";
@@ -564,7 +574,7 @@ function makeQuestionCard(question, index) {
   body.className = "question-body";
   const stem = document.createElement("div");
   stem.className = "question-text rendered-content";
-  renderStructuredContent(stem, question.stem);
+  renderStructuredContent(stem, question.stem, question.assets);
   body.append(stem);
   if (question.choices?.length) {
     const options = document.createElement("div");
@@ -575,7 +585,7 @@ function makeQuestionCard(question, index) {
       appendTextElement(option, "option-label", choice.id);
       const content = document.createElement("div");
       content.className = "rendered-content";
-      renderStructuredContent(content, choice.content);
+      renderStructuredContent(content, choice.content, question.assets);
       option.append(content);
       options.append(option);
     }
@@ -620,7 +630,7 @@ function makeQuestionCard(question, index) {
       title.textContent = "Solution";
       const value = document.createElement("div");
       value.className = "rendered-content";
-      renderStructuredContent(value, question.solution);
+      renderStructuredContent(value, question.solution, question.assets);
       section.append(title, value);
       details.append(section);
     }
@@ -1430,12 +1440,12 @@ function exportPaperDraft() {
 
 function splitEditableField(content) {
   if (globalThis.dqTableEdit) return globalThis.dqTableEdit.splitEditableContent(content);
-  return { text: contentText(content), tables: [] };
+  return { text: contentText(content), tables: [], images: [] };
 }
 
-function mergeEditableField(text, tables, language) {
+function mergeEditableField(text, tables, language, images = []) {
   if (globalThis.dqTableEdit) {
-    return globalThis.dqTableEdit.mergeEditableContent(text, tables, language);
+    return globalThis.dqTableEdit.mergeEditableContent(text, tables, language, images);
   }
   return parseEditableContent(text, language);
 }
@@ -1554,7 +1564,7 @@ function addQuestion(question, index = questionList.children.length) {
   const stemPreview = fragment.querySelector(".stem-preview");
   stemPreview.hidden = false;
   if (hasStructuredBlocks(question.stem)) {
-    renderStructuredContent(stemPreview, question.stem);
+    renderStructuredContent(stemPreview, question.stem, question.assets);
   } else {
     renderEditorTextPreview(stemPreview, stemText(question));
   }
@@ -1571,7 +1581,7 @@ function addQuestion(question, index = questionList.children.length) {
   fragment.querySelector(".question-solution").value = solutionSplit.text;
   renderTableGrids(fragment.querySelector(".question-solution"), solutionSplit.tables);
   const solutionPreview = fragment.querySelector(".solution-preview");
-  if (hasStructuredBlocks(question.solution)) renderStructuredContent(solutionPreview, question.solution);
+  if (hasStructuredBlocks(question.solution)) renderStructuredContent(solutionPreview, question.solution, question.assets);
   else renderEditorTextPreview(solutionPreview, solution);
   fragment.querySelector(".remove-question").addEventListener("click", () => {
     if (questionList.children.length === 1) {
@@ -1765,20 +1775,22 @@ function collectPayload() {
     const stemTablesChanged =
       JSON.stringify(stemTables) !== card.dataset.originalStemTables;
     if (editedStem !== card.dataset.originalStem || stemTablesChanged) {
-      question.stem = mergeEditableField(editedStem, stemTables, question.language);
+      question.stem = mergeEditableField(
+        editedStem, stemTables, question.language, splitEditableField(question.stem).images
+      );
     }
     const rows = choiceRows(card);
     if (rows.length || question.choices?.length) {
       question.choices = rows.map((row) => {
         const original = JSON.parse(row.dataset.original || "{}");
         const editedContent = row.querySelector(".choice-content").value;
-        const originalContent = contentText(original.content);
+        const originalSplit = splitEditableField(original.content);
         return {
           ...original,
           id: row.querySelector(".choice-id").value.trim(),
-          content: editedContent === originalContent
+          content: editedContent === originalSplit.text
             ? original.content
-            : parseEditableContent(editedContent, question.language),
+            : mergeEditableField(editedContent, originalSplit.tables, question.language, originalSplit.images),
         };
       });
     }
@@ -1821,7 +1833,7 @@ function collectPayload() {
     if (editedSolution !== card.dataset.originalSolution || solutionTablesChanged) {
       if (editedSolution || solutionTables.length) {
         question.solution = mergeEditableField(
-          editedSolution, solutionTables, question.language
+          editedSolution, solutionTables, question.language, splitEditableField(question.solution).images
         );
       } else {
         delete question.solution;
@@ -1855,6 +1867,7 @@ async function loadDatabaseCase() {
     renderWorkspace(payload, true, targetView);
     await refreshList(payload.id);
     state.importSummary = {
+      id: payload.id,
       source: "Bundled public SQLite case",
       title: payload.title,
       questionCount: payload.questions.length,
@@ -1987,34 +2000,6 @@ window.addEventListener("keydown", event => {
     saveEditor();
   }
 });
-document.querySelector("#import-file").addEventListener("change", async (event) => {
-  const [file] = event.target.files;
-  if (!file) return;
-  try {
-    const payload = JSON.parse(await file.text());
-    const targetView = state.view === "import" ? "import" : "bank";
-    const saved = await request("/api/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "If-None-Match": "*" },
-      body: JSON.stringify(payload),
-    });
-    renderWorkspace(saved, true, targetView);
-    await refreshList(saved.id);
-    state.importSummary = {
-      source: file.name,
-      title: saved.title,
-      questionCount: saved.questions.length,
-      schemaVersion: saved.schema_version,
-      message: "Canonical JSON passed schema and semantic validation and was saved locally.",
-    };
-    if (targetView === "import") renderImportCenter();
-    setStatus("JSON imported into the question bank.");
-  } catch (error) {
-    setStatus(error.message, true);
-  }
-  event.target.value = "";
-});
-
 loadCaseButton.addEventListener("click", loadDatabaseCase);
 document.querySelector("#empty-load-case").addEventListener("click", loadDatabaseCase);
 document.querySelector("#export-set").addEventListener("click", exportCurrentSet);
@@ -2073,7 +2058,9 @@ recycleNav.addEventListener("click", () => {
 });
 document.querySelector("#import-load-case").addEventListener("click", loadDatabaseCase);
 document.querySelector("#review-import").addEventListener("click", () => {
-  if (state.current) setView("bank");
+  const id = state.importSummary?.id;
+  if (id && id !== state.selectedId) loadSet(id);
+  else if (state.current) setView("bank");
 });
 document.querySelector("#add-all-to-paper").addEventListener("click", () => {
   if (!state.current) return;
@@ -2191,7 +2178,19 @@ editorForm.addEventListener("click", (event) => {
   const field = toggle.closest(".editor-field");
   const open = field.classList.toggle("source-open");
   toggle.textContent = open ? "Show preview" : "Edit source";
-  if (open) field.querySelector("textarea")?.focus();
+  if (open) {
+    field.querySelector("textarea")?.focus();
+  } else if (field.dataset.editorSection === "stem" || field.dataset.editorSection === "solution") {
+    const card = field.closest(".edit-question-card");
+    const original = JSON.parse(card.dataset.original);
+    if (!(original.assets || []).some(asset => asset.kind === "image")) return;
+    const name = field.dataset.editorSection;
+    const textarea = field.querySelector("textarea");
+    const content = mergeEditableField(
+      textarea.value, collectTableBlocks(field), original.language, splitEditableField(original[name]).images
+    );
+    renderStructuredContent(field.querySelector(".editor-live-preview"), content, original.assets);
+  }
 });
 editorForm.addEventListener("keydown", (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;

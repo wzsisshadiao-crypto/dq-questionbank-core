@@ -138,6 +138,52 @@ candidate safety workflow is public in v0.7: proposals are bound to the mapped
 candidate digest, limited to manifest-allowed fields, checked against exact
 before values, validated, and always sent to explicit human review.
 
+### Review a file before import
+
+Choose **Import file** from an empty bank, an existing bank or Import Center.
+Open a file up to 5 MiB in one of the formats below.
+
+| File | Supported structure |
+| --- | --- |
+| JSON | Canonical UTF-8 Question Set 1.0 or 1.1 |
+| Markdown | DQ exports or DQ question headings such as ``## Question `q1` (short_answer)`` |
+| LaTeX | DQ exports or simple question lists in a top-level `enumerate` |
+| DOCX | DQ Word exports or the `Question <ID>` heading convention with `Question:`, `Answer:` and `Solution:` paragraphs |
+
+Install the GitHub wheel with its `[docx]` extra for Word, or run
+`python -m pip install ".[docx]"` from a source checkout. The same local
+adapters power the CLI. Use the specialized CLI import bundles for native
+OMML evidence or document layouts outside these conventions. Markdown
+and LaTeX are parsed as text without running a compiler.
+
+The local preview validates the candidate and reports ID collisions. Any
+temporary Word conversion files are removed before responding, and the bank
+and search index are untouched. The converted collection must contain at
+least one question and fit within 5 MiB. Use strings for large numeric IDs.
+
+Step through top-level questions using the selector or Previous and Next.
+Inspect formulas, tables, solutions and subquestions. Select which top-level
+questions to include with their subquestions. The preview and question bank
+display embedded PNG, JPEG and WebP. Word embeds supported images up to
+1,000,000 bytes each. Other file references stay visible without fetching
+their contents. In the editor, keep the numbered image marker to retain
+the image and move the marker to reposition it within the question.
+
+Edit the source title, year and locator of each top-level question. **Fill
+missing titles and years** copies only blank fields from the selected values,
+skipping questions with a conflicting title or year. Locators and credits stay
+individual. Only the preview changes. Cancel, reload or choosing another file
+discards these edits. Keep the original JSON for rollback.
+
+The **Import** button shows the selected question count. It validates again and creates a new set with
+`If-None-Match: *`. On a collision, check the bank before retrying with a
+different ID. For other validation errors, fix the input and choose it again.
+Use Exact ID or Exact source title with Year to check the saved result.
+Existing collections and the direct import API retain their original format.
+
+Run `node tests/js/import_workflow.js playwright http://127.0.0.1:8766/`
+against a disposable empty workspace with Playwright and Edge installed.
+
 ### 5. Review in context and assemble a paper
 
 The Review Center is the human acceptance boundary. It presents import

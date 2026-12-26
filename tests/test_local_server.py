@@ -90,6 +90,54 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual([], self.request("GET", "/api/sets")[1]["sets"])
         self.assertEqual(scope, self.scope)
 
+    def test_document_preview_reuses_markdown_adapter_without_saving(self):
+        markdown = b"# Synthetic set\n\n## Question `md-1` (short_answer)\n\nFind $2^2$.\n"
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port)
+        try:
+            connection.request(
+                "POST", "/api/import/document", body=markdown, headers={
+                    "Content-Type": "application/octet-stream",
+                    "X-DQ-Format": "markdown",
+                    "X-DQ-Collection": "markdown-sample",
+                }
+            )
+            response = connection.getresponse()
+            result = json.loads(response.read())
+        finally:
+            connection.close()
+        self.assertEqual(200, response.status)
+        self.assertEqual("markdown-sample", result["candidate"]["id"])
+        self.assertEqual("md-1", result["candidate"]["questions"][0]["id"])
+        self.assertFalse(result["id_exists"])
+        self.assertEqual([], self.request("GET", "/api/sets")[1]["sets"])
+
+    def test_import_preview_never_persists_or_overwrites(self):
+        candidate = sample_payload()
+        path = "/api/import/preview"
+        self.assertEqual((200, {"count": 1, "id_exists": False}), self.request("POST", path, candidate))
+        self.assertEqual([], self.request("GET", "/api/sets")[1]["sets"])
+        self.assertEqual(201, self.request("POST", "/api/import", candidate)[0])
+        replacement = {**candidate, "title": "Different title"}
+        self.assertEqual((200, {"count": 1, "id_exists": True}), self.request("POST", path, replacement))
+        self.assertEqual(
+            412, self.request("POST", "/api/import", replacement, **{"If-None-Match": "*"})[0]
+        )
+        self.assertEqual(candidate, self.request("GET", "/api/sets/synthetic-set")[1])
+
+    def test_import_preview_rejects_unsafe_or_invalid_sources(self):
+        candidate = sample_payload()
+        with_image = sample_payload()
+        with_image["questions"][0]["stem"]["blocks"] = [{"type": "image", "asset_id": "missing"}]
+        for invalid in (
+            {**candidate, "id": "../other"},
+            {**candidate, "questions": []},
+            {**candidate, "questions": candidate["questions"] * 2},
+            with_image,
+        ):
+            with self.subTest(payload=invalid):
+                self.assertEqual(400, self.request("POST", "/api/import/preview", invalid)[0])
+        self.assertEqual([], self.request("GET", "/api/sets")[1]["sets"])
+
     def test_import_list_and_load(self):
         status, body = self.request("POST", "/api/import", sample_payload())
         self.assertEqual(201, status)

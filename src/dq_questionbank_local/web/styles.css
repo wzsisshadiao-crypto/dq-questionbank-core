@@ -697,3 +697,64 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); outline: 
 #edited-questions button:hover { border-color: var(--blue); }
 #draft-error, .draft-strip.warning strong { color: var(--danger); }
 #discard-edits, .draft-row .discard { color: var(--danger); }
+
+/* Candidate review stays inside a native modal with keyboard focus containment. */
+button.import-drop-zone { background: var(--canvas); color: var(--ink); width: 100%; }
+button.import-drop-zone:hover { background: var(--surface); border-color: var(--blue); }
+.import-dialog {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  max-height: 92vh;
+  padding: 0;
+  width: min(950px, 94vw);
+}
+.import-dialog::backdrop { background: rgba(6, 12, 24, .72); }
+.import-dialog header, .import-dialog footer, .candidate-stepper {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+.import-dialog header, .import-dialog footer { background: var(--surface); padding: 16px 20px; }
+.import-dialog header { border-bottom: 1px solid var(--line); }
+.import-dialog footer { border-top: 1px solid var(--line); }
+.import-dialog h2 { font-size: 18px; margin: 0; }
+.import-dialog h3 { font-size: 14px; margin: 0 0 10px; }
+.import-dialog p, #candidate-note { font-size: 13px; margin: 0; overflow-wrap: anywhere; }
+.import-dialog header div, #candidate-note { flex: 1 1 205px; min-width: 0; }
+#import-warning:not(:empty) { color: var(--danger); padding: 12px 20px; }
+#candidate-fields { padding: 16px 20px; }
+.import-fields, .candidate-layout { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.import-dialog label { display: grid; font-size: 13px; gap: 4px; min-width: 0; }
+.import-dialog input, .import-dialog select { min-width: 0; width: 100%; }
+.candidate-layout { grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr); margin-top: 16px; }
+.candidate-source { align-content: start; display: grid; gap: 10px; }
+.candidate-source h3 { margin: 0; }
+.candidate-stepper { font-size: 13px; margin-bottom: 10px; }
+#candidate-preview {
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 40vh;
+  min-height: 210px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 16px;
+}
+#candidate-preview section section { border-left: 2px solid var(--line); margin-top: 12px; padding-left: 10px; }
+.embedded-question-image { display: block; height: auto; margin: 10px 0; max-width: 100%; }
+.import-dialog label.include-option { align-items: center; display: flex; gap: 8px; }
+.import-dialog .include-option input { width: auto; }
+#candidate-preview .content-image { display: block; font-style: italic; margin-top: 6px; }
+#candidate-preview strong { display: block; font-size: 12px; margin-top: 12px; }
+#candidate-preview p { margin-top: 10px; }
+#candidate-preview figure { margin: 12px 0; }
+#candidate-preview canvas { background: white; height: auto; max-width: 100%; }
+#candidate-preview figcaption { font-size: 12px; }
+@media (max-width: 680px) {
+  .candidate-layout, .import-fields { grid-template-columns: minmax(0, 1fr); }
+  .import-dialog footer .action-btn { width: 100%; }
+}

@@ -5,11 +5,18 @@
 [![CI](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml/badge.svg)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.3.0-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
+[![Release](https://img.shields.io/badge/release-v1.4.0-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
 [![PyPI](https://img.shields.io/pypi/v/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 [![Downloads](https://img.shields.io/pypi/dm/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 
 ## Current development focus
+
+**v1.4.0 — Review files before import.** Choose **Import file** and open
+[the synthetic collection](examples/sample_questions.json) or a supported
+Markdown, LaTeX or DOCX document. Step through the candidates, select the
+questions to include, check formulas and images, and enter source details.
+Confirm to save the collection, then find questions by ID, source title or year.
+[Import limits and recovery](docs/product-workflow.md#review-a-file-before-import).
 
 **v1.3.0 — Create, recover and save.** Start a collection from an empty
 workspace, edit structured questions and pick up unfinished work in **Drafts**.
@@ -76,7 +83,7 @@ points without creating a second API or schema specification.
 | Your situation | Do this |
 |---|---|
 | Just want to see it | Install Python 3.10+, then double-click `start.bat` from a clone or ZIP download (macOS/Linux: `sh start.sh`) |
-| Install from [GitHub Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) | Download the wheel and run `python -m pip install dq_questionbank_core-1.3.0-py3-none-any.whl` then run `dq-local` |
+| Install from [GitHub Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) | Download the wheel and run `python -m pip install dq_questionbank_core-1.4.0-py3-none-any.whl` then run `dq-local` |
 | From a terminal | `python run.py` in the checkout |
 
 Your browser opens `http://127.0.0.1:8766` into an empty workspace on first launch.

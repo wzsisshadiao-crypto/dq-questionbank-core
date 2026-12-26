@@ -4,17 +4,15 @@
  * Structural table editing core (#121): tables survive an editor round-trip.
  *
  * The editor edits flat text, but table blocks are structured rows. This
- * module keeps both worlds honest: splitEditableContent flattens every
- * non-table block to text and leaves one inert marker ("[[table-N]]") where
- * each table stood; mergeEditableContent parses the edited text back into
- * blocks and swaps each marker for the (possibly re-edited) table block in
- * order. Deleting a marker deletes its table; duplicating a marker inserts
- * the table once (first occurrence wins). The split/merge helpers stay pure
+ * module keeps table and image blocks as numbered placeholders in the source.
+ * Merge places each structured block at the marker's first occurrence, so a
+ * text edit can move or remove a block without flattening the surviving ones.
+ * The split/merge helpers stay pure
  * and mirror dqFormula's flatten/parse round-trip for math and text.
  */
 
 (function (global) {
-  const MARKER_RE = /\[\[table-(\d+)\]\]/g;
+  const MARKER_RE = /\[\[(table|image)-(\d+)\]\]/g;
 
   function markerFor(index) {
     return `[[table-${index + 1}]]`;
@@ -23,6 +21,7 @@
   function splitEditableContent(content) {
     const blocks = content && Array.isArray(content.blocks) ? content.blocks : [];
     const tables = [];
+    const images = [];
     const parts = [];
     for (const block of blocks) {
       let chunk = "";
@@ -34,15 +33,18 @@
       } else if (block.type === "table") {
         chunk = markerFor(tables.length);
         tables.push(JSON.parse(JSON.stringify(block)));
+      } else if (block.type === "image") {
+        chunk = "[[image-" + (images.length + 1) + "]]";
+        images.push(JSON.parse(JSON.stringify(block)));
       } else chunk = block.text || block.latex || block.alt_text || "";
       const previous = parts[parts.length - 1] ?? "";
       if (block.type === "math" && /\$$/.test(previous) && chunk.startsWith("$")) parts.push(" ");
       parts.push(chunk);
     }
-    return { text: parts.join(""), tables };
+    return { text: parts.join(""), tables, images };
   }
 
-  function mergeEditableContent(text, tables, language = "en") {
+  function mergeEditableContent(text, tables, language = "en", images = []) {
     const source = String(text ?? "");
     const parsed = globalThis.dqFormula.parseEditableBlocks(source, language);
     const parsedBlocks = Array.isArray(parsed) ? parsed : parsed.blocks || [];
@@ -60,10 +62,12 @@
       for (const match of textValue.matchAll(MARKER_RE)) {
         const plain = textValue.slice(cursor, match.index);
         if (plain) blocks.push({ type: "text", text: plain, language });
-        const index = Number(match[1]) - 1;
-        if (Number.isInteger(index) && index >= 0 && index < tables.length && !seen.has(index)) {
-          seen.add(index);
-          blocks.push(tables[index]);
+        const items = match[1] === "table" ? tables : images;
+        const index = Number(match[2]) - 1;
+        const key = match[1] + "-" + index;
+        if (Number.isInteger(index) && index >= 0 && index < items.length && !seen.has(key)) {
+          seen.add(key);
+          blocks.push(items[index]);
         }
         cursor = match.index + match[0].length;
       }
