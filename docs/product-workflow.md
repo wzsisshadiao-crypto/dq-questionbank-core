@@ -201,6 +201,24 @@ The visual Review Center and paper integration remain **migration targets**.
 The public CLI now implements the underlying accepted/rejected candidate state,
 stale-decision protection, and reviewed export contract used by all five cases.
 
+### Save a paper in the local workspace
+
+Open **Paper Center**, select questions from the current collection and add
+named sections as needed. Set each question's section and points. Within each
+section, use the arrow buttons to adjust question order. Unsectioned questions
+appear first, followed by sections in creation order. The total updates as
+points change. Choose **Save paper** to create a separate copy with its own ID. Find it by title or ID
+under **Saved papers**, open it in the original question order and use
+**Export saved JSON** to take it to another workspace or tool. The export
+remains a canonical question set. Section and score data are in
+`metadata["org.dqquestionbank.paper"].sections`. Each section has a title
+(an empty title represents unsectioned questions) and ordered entries with a
+question ID and a whole-number score. Empty sections are omitted.
+
+Saved papers live in the local workspace's `papers/` folder. Copy that
+folder with `question_sets/` when moving a workspace. Edits to the source
+collection leave saved copies intact.
+
 ### 6. Correct with the Editor Center
 
 The Editor Center treats a question as structured content rather than one large

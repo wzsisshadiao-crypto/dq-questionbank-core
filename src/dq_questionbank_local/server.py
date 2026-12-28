@@ -21,6 +21,7 @@ from .storage import WorkspaceStorage
 from .validation import ValidationError, validate_question_set
 
 _MAX_BODY_BYTES = 5 * 1024 * 1024
+_PAPER_ROUTE = re.compile(r"^/api/papers/([^/]+)$")
 _SET_ROUTE = re.compile(r"^/api/sets/([^/]+)$")
 _STEM_SEARCH_ROUTE = re.compile(r"^/api/sets/([^/]+)/stem-search$")
 _KATEX_FONT_FILES = {
@@ -48,6 +49,7 @@ _KATEX_FONT_FILES = {
 _STATIC_FILES = {
     "/": "index.html",
     "/app.js": "app.js",
+    "/paper_archive.js": "paper_archive.js",
     "/embedded_image.js": "embedded_image.js",
     "/import_review.js": "import_review.js",
     "/draft_recovery.js": "draft_recovery.js",
@@ -73,6 +75,40 @@ def _revision(payload: dict[str, Any]) -> str:
     return f'"{hashlib.sha256(canonical).hexdigest()}"'
 
 
+def _validate_paper_layout(payload: dict[str, Any]) -> None:
+    layout = payload.get("metadata", {}).get("org.dqquestionbank.paper", {})
+    if not isinstance(layout, dict):
+        raise ValidationError("Paper layout must be an object.")
+    if "sections" not in layout:
+        return
+    sections = layout["sections"]
+    if not isinstance(sections, list) or not sections:
+        raise ValidationError("Paper sections must be a nonempty list.")
+    titles: set[str] = set()
+    ids: list[str] = []
+    for section in sections:
+        if not isinstance(section, dict):
+            raise ValidationError("Expected a paper section object.")
+        title = section.get("title")
+        if not isinstance(title, str) or title != title.strip() or len(title) > 80:
+            raise ValidationError("Each section needs a title of at most 80 characters.")
+        if title.casefold() in titles:
+            raise ValidationError("Section titles must be unique.")
+        titles.add(title.casefold())
+        entries = section.get("questions")
+        if not isinstance(entries, list) or not entries:
+            raise ValidationError("Each saved section must contain questions.")
+        for entry in entries:
+            if not isinstance(entry, dict) or not isinstance(entry.get("id"), str):
+                raise ValidationError("A section entry must identify a question.")
+            points = entry.get("points")
+            if type(points) is not int or not 0 <= points <= 1000:
+                raise ValidationError("Question points must be an integer from 0 to 1000.")
+            ids.append(entry["id"])
+    if ids != [question["id"] for question in payload["questions"]]:
+        raise ValidationError("Sections must match paper question IDs and order.")
+
+
 def create_server(
     workspace: Path,
     host: str = "127.0.0.1",
@@ -88,6 +124,7 @@ def create_server(
 
     class WorkspaceHandler(_Handler):
         workspace_storage = storage
+        paper_archive = WorkspaceStorage(workspace, archive=True)
         workspace_key = hashlib.sha256(str(storage.root.resolve()).encode()).hexdigest()
         write_lock = threading.Lock()
         public_case = case
@@ -98,6 +135,7 @@ def create_server(
 
 class _Handler(BaseHTTPRequestHandler):
     workspace_storage: WorkspaceStorage
+    paper_archive: WorkspaceStorage
     workspace_key: str
     write_lock: threading.Lock
     public_case: CaseDatabase
@@ -108,6 +146,13 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
+        if path == "/api/papers":
+            self._send_json(HTTPStatus.OK, {"papers": self.paper_archive.list_sets()})
+            return
+        paper_match = _PAPER_ROUTE.fullmatch(path)
+        if paper_match:
+            self._serve_paper(unquote(paper_match.group(1)))
+            return
         if path == "/api/sets":
             self._send_json(HTTPStatus.OK, {"sets": self.workspace_storage.list_sets()})
             return
@@ -154,6 +199,9 @@ class _Handler(BaseHTTPRequestHandler):
             with self.write_lock:
                 self._load_public_case()
             return
+        if path == "/api/papers":
+            self._save_paper()
+            return
         if path == "/api/import/preview":
             self._preview_import()
             return
@@ -194,6 +242,40 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
             return
         self._send_json(HTTPStatus.OK, payload, revision=True)
+
+    def _serve_paper(self, paper_id: str) -> None:
+        try:
+            payload = self.paper_archive.load(paper_id)
+            _validate_paper_layout(payload)
+        except FileNotFoundError:
+            self._send_error(HTTPStatus.NOT_FOUND, "Paper not found.")
+            return
+        except (ValueError, OSError):
+            self._send_error(HTTPStatus.BAD_REQUEST, "Paper cannot be read safely.")
+            return
+        self._send_json(HTTPStatus.OK, payload, revision=True)
+
+    def _save_paper(self) -> None:
+        if self.headers.get("X-Workspace-Key", self.workspace_key) != self.workspace_key:
+            self._send_error(HTTPStatus.PRECONDITION_FAILED, "Workspace changed. Reload.")
+            return
+        try:
+            payload = validate_question_set(self._read_request_json())
+            if not payload["questions"]:
+                raise ValidationError("Add at least one question before saving a paper.")
+            _validate_paper_layout(payload)
+            with self.write_lock:
+                if self.paper_archive.contains(payload["id"]):
+                    self._send_error(HTTPStatus.CONFLICT, "Paper ID already exists.")
+                    return
+                self.paper_archive.save(payload)
+        except (ValueError, TypeError, RecursionError) as exc:
+            self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
+            return
+        except OSError:
+            self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, "Unable to save paper.")
+            return
+        self._send_json(HTTPStatus.CREATED, payload, revision=True)
 
     def _serve_set(self, question_set_id: str) -> None:
         try:
