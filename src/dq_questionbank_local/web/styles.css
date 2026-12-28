@@ -657,6 +657,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); outline: 
   width: 100%;
 }
 
+#paper-archive-filter { display: grid; gap: 5px; margin: 12px 0; }
+#archived-paper-questions { padding-left: 24px; }
+#archived-paper-questions li { padding: 6px 0; overflow-wrap: anywhere; }
+#archived-paper .view-actions { margin: 12px 0; }
+
 /* Browser drafts and the editor's pending-change controls */
 #draft-count { background: var(--nav-hover); border-radius: 12px; padding: 2px 8px; }
 .draft-dialog {
@@ -758,3 +763,13 @@ button.import-drop-zone:hover { background: var(--surface); border-color: var(--
   .candidate-layout, .import-fields { grid-template-columns: minmax(0, 1fr); }
   .import-dialog footer .action-btn { width: 100%; }
 }
+
+/* Use compact controls in the draft and keep long section titles readable. */
+#add-paper-section { margin: 12px 0; }
+#add-paper-section label { display: block; margin-bottom: 4px; }
+#paper-section-title { min-width: 0; flex: 1; }
+.paper-section-heading { margin: 10px 0 2px; overflow-wrap: anywhere; }
+.paper-row-controls { flex-wrap: wrap; }
+.paper-row-controls select { max-width: 12rem; }
+.paper-row-controls input { width: 5rem; }
+#archived-paper-questions ol { padding-left: 24px; }

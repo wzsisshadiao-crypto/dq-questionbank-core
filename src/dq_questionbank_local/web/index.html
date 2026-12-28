@@ -106,6 +106,8 @@
           <header class="view-title-row">
             <div><h1>Paper Center</h1><p class="view-subtitle">Select, order, review, and export a local paper from the active collection.</p></div>
             <div class="view-actions">
+              <button id="open-paper-archive" class="action-btn secondary" type="button">Saved papers</button>
+              <button id="save-paper" class="action-btn secondary" type="button" disabled>Save paper</button>
               <button id="clear-paper" class="action-btn secondary" type="button">Clear paper</button>
               <button id="export-paper" class="action-btn primary" type="button">Export paper JSON</button>
             </div>
@@ -114,6 +116,7 @@
             <label for="paper-title"><span>Paper title</span><input id="paper-title" value="Untitled paper"></label>
             <div class="paper-metric"><span>Source collection</span><strong id="paper-source-title">None</strong></div>
             <div class="paper-metric"><span>Selected</span><strong id="paper-count">0 questions</strong></div>
+            <div class="paper-metric"><span>Total</span><strong id="paper-points" aria-live="polite">0 points</strong></div>
           </section>
           <div class="paper-layout">
             <section class="work-panel">
@@ -122,6 +125,13 @@
             </section>
             <aside class="paper-draft card" aria-label="Paper draft">
               <div class="work-panel-heading"><div><h2>Paper draft</h2><p>Order used by the exported question set.</p></div></div>
+              <form id="add-paper-section">
+                <label for="paper-section-title">New section</label>
+                <div class="row-controls">
+                  <input id="paper-section-title" maxlength="80" required>
+                  <button class="action-btn secondary" type="submit">Add section</button>
+                </div>
+              </form>
               <div id="paper-draft-list" class="work-list"></div>
             </aside>
           </div>
@@ -418,6 +428,25 @@
     <script src="/draft_recovery.js"></script>
     <script src="/embedded_image.js"></script>
     <script src="/app.js"></script>
+    <dialog id="paper-archive" class="draft-dialog" aria-labelledby="paper-archive-title">
+      <header>
+        <h2 id="paper-archive-title">Saved papers</h2>
+        <form method="dialog"><button class="action-btn secondary">Close</button></form>
+      </header>
+      <label id="paper-archive-filter">Find by title or ID <input id="paper-archive-search" type="search"></label>
+      <p id="paper-archive-status" role="status"></p>
+      <div id="paper-archive-list"></div>
+      <article id="archived-paper" hidden>
+        <div class="view-actions">
+          <button id="paper-archive-back" type="button" class="action-btn secondary">Back to saved papers</button>
+          <button id="download-archived-paper" type="button" class="action-btn primary">Export saved JSON</button>
+        </div>
+        <h3 id="archived-paper-title"></h3>
+        <p id="archived-paper-points"></p>
+        <div id="archived-paper-questions"></div>
+      </article>
+    </dialog>
     <script src="/import_review.js"></script>
+    <script src="/paper_archive.js"></script>
   </body>
 </html>

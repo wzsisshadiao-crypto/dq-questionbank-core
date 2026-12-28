@@ -11,6 +11,8 @@ const state = {
   type: "",
   sets: [],
   paperQuestionIds: [],
+  paperSections: [],
+  paperAssignments: new Map(),
   qualityFindings: [],
   qualityFilter: "all",
   qualityHasRun: false,
@@ -889,9 +891,7 @@ function addQuestionToPaper(questionId) {
   setStatus(`${questionId} added to the paper draft.`);
 }
 
-function movePaperQuestion(index, offset) {
-  const target = index + offset;
-  if (target < 0 || target >= state.paperQuestionIds.length) return;
+function movePaperQuestion(index, target) {
   [state.paperQuestionIds[index], state.paperQuestionIds[target]] = [
     state.paperQuestionIds[target],
     state.paperQuestionIds[index],
@@ -905,59 +905,155 @@ function removePaperQuestion(questionId) {
   renderPaperCenter();
 }
 
+function selectedPaperQuestions() {
+  const questions = new Map(activeQuestions().map(question => [question.id, question]));
+  return state.paperQuestionIds.map(id => questions.get(id)).filter(Boolean);
+}
+
+function paperAssignment(id) {
+  return state.paperAssignments.get(id) || { section: "", points: 0 };
+}
+
+function groupPaperQuestions(questions, sections, assignment) {
+  const groups = new Map([["", []], ...sections.map(title => [title, []])]);
+  for (const question of questions) {
+    const entry = assignment(question.id);
+    const group = groups.get(entry.section) || groups.get("");
+    group.push({ question, points: entry.points });
+  }
+  return [...groups].map(([title, entries]) => ({ title, entries })).filter(group => group.entries.length);
+}
+
+function paperSectionsForExport() {
+  return groupPaperQuestions(selectedPaperQuestions(), state.paperSections, paperAssignment);
+}
+
+function clearPaperDraft() {
+  state.paperQuestionIds = [];
+  state.paperSections = [];
+  state.paperAssignments.clear();
+}
+
+function updatePaperPoints() {
+  const total = selectedPaperQuestions().reduce((sum, question) => sum + paperAssignment(question.id).points, 0);
+  document.querySelector("#paper-points").textContent = total + " points";
+}
+
 function renderPaperCenter() {
   const sourceList = document.querySelector("#paper-source-list");
   const draftList = document.querySelector("#paper-draft-list");
+  document.querySelector("#save-paper").disabled = true;
   sourceList.replaceChildren();
   draftList.replaceChildren();
   if (!state.current) return;
-  const questions = state.current.questions || [];
+  const questions = activeQuestions();
+  const selectedIds = new Set(selectedPaperQuestions().map(question => question.id));
+  state.paperQuestionIds = state.paperQuestionIds.filter(id => selectedIds.has(id));
+  document.querySelector("#save-paper").disabled = !selectedIds.size;
+  for (const id of state.paperAssignments.keys()) {
+    if (!selectedIds.has(id)) state.paperAssignments.delete(id);
+  }
+  updatePaperPoints();
   document.querySelector("#paper-source-title").textContent = state.current.title;
   document.querySelector("#paper-count").textContent = `${state.paperQuestionIds.length} question${state.paperQuestionIds.length === 1 ? "" : "s"}`;
   for (const question of questions) {
-    const selected = state.paperQuestionIds.includes(question.id);
+    const selected = selectedIds.has(question.id);
     const row = createWorkRow(question, selected ? "Added" : "Add", () => addQuestionToPaper(question.id));
     row.querySelector("button").disabled = selected;
     sourceList.append(row);
   }
-  const byId = new Map(questions.map((question) => [question.id, question]));
-  state.paperQuestionIds.forEach((questionId, index) => {
-    const question = byId.get(questionId);
-    if (!question) return;
-    const row = createWorkRow(question, "Remove", () => removePaperQuestion(questionId));
-    const controls = document.createElement("div");
-    controls.className = "row-controls";
-    for (const [label, title, offset] of [["\u2191", "Move up", -1], ["\u2193", "Move down", 1]]) {
-      const button = document.createElement("button");
-      button.className = "icon-control";
-      button.type = "button";
-      button.textContent = label;
-      button.title = title;
-      button.setAttribute("aria-label", title);
-      button.disabled = offset < 0 ? index === 0 : index === state.paperQuestionIds.length - 1;
-      button.addEventListener("click", () => movePaperQuestion(index, offset));
-      controls.append(button);
+  for (const group of paperSectionsForExport()) {
+    const heading = document.createElement("h3");
+    heading.className = "paper-section-heading";
+    heading.textContent = group.title || "Unsectioned";
+    draftList.append(heading);
+    const ids = group.entries.map(entry => entry.question.id);
+    for (const [index, { question }] of group.entries.entries()) {
+      draftList.append(renderPaperDraftRow(question, ids, index));
     }
-    controls.append(row.lastElementChild);
-    row.append(controls);
-    draftList.append(row);
+  }
+  if (!questions.length) appendEmptyState(sourceList, "The collection has no available questions.");
+  if (!selectedIds.size) appendEmptyState(draftList, "Add questions from the pool to build a paper.");
+}
+
+function renderPaperDraftRow(question, siblings, index) {
+  const id = question.id;
+  const row = createWorkRow(question, "Remove", () => removePaperQuestion(id));
+  const controls = document.createElement("div");
+  controls.className = "row-controls paper-row-controls";
+
+  const section = document.createElement("select");
+  section.setAttribute("aria-label", "Section for " + id);
+  section.append(new Option("Unsectioned", ""));
+  for (const title of state.paperSections) section.append(new Option(title, title));
+  section.value = paperAssignment(id).section;
+  section.addEventListener("change", () => {
+    state.paperAssignments.set(id, { ...paperAssignment(id), section: section.value });
+    renderPaperCenter();
+    focusPaperSection(id);
   });
-  if (!questions.length) appendEmptyState(sourceList, "The collection has no questions.");
-  if (!state.paperQuestionIds.length) appendEmptyState(draftList, "Add questions from the pool to build a paper.");
+
+  const points = document.createElement("input");
+  points.type = "number";
+  points.min = "0";
+  points.max = "1000";
+  points.step = "1";
+  points.setAttribute("aria-label", "Points for " + id);
+  points.value = String(paperAssignment(id).points);
+  points.addEventListener("input", () => {
+    if (!points.validity.valid || points.value === "") return;
+    state.paperAssignments.set(id, { ...paperAssignment(id), points: points.valueAsNumber });
+    updatePaperPoints();
+  });
+  points.addEventListener("change", () => {
+    points.value = String(paperAssignment(id).points);
+  });
+  controls.append(section, points);
+
+  for (const [label, direction, offset] of [["↑", "Move up", -1], ["↓", "Move down", 1]]) {
+    const button = document.createElement("button");
+    button.className = "icon-control";
+    button.type = "button";
+    button.textContent = label;
+    button.title = direction;
+    button.setAttribute("aria-label", direction + " " + id);
+    const neighbor = siblings[index + offset];
+    button.disabled = !neighbor;
+    button.addEventListener("click", () => {
+      movePaperQuestion(state.paperQuestionIds.indexOf(id), state.paperQuestionIds.indexOf(neighbor));
+      focusPaperSection(id);
+    });
+    controls.append(button);
+  }
+  controls.append(row.lastElementChild);
+  row.append(controls);
+  return row;
+}
+
+function focusPaperSection(id) {
+  const controls = document.querySelectorAll("#paper-draft-list select");
+  [...controls].find(node => node.getAttribute("aria-label") === "Section for " + id)?.focus();
 }
 
 function paperPayload() {
-  const questions = state.current?.questions || [];
-  const byId = new Map(questions.map((question) => [question.id, question]));
+  const sections = paperSectionsForExport();
   const title = document.querySelector("#paper-title").value.trim() || "Untitled paper";
   return {
-    schema_version: "1.0",
-    id: `paper-${state.current.id}`,
+    schema_version: state.current.schema_version,
+    id: "paper-" + state.current.id,
     title,
-    description: `Paper assembled from ${state.current.title}.`,
+    description: "Paper assembled from " + state.current.title + ".",
     language: state.current.language,
-    questions: state.paperQuestionIds.map((id) => structuredClone(byId.get(id))).filter(Boolean),
-    metadata: { "org.dqquestionbank.paper": { source_set_id: state.current.id } },
+    questions: sections.flatMap(group => group.entries.map(entry => structuredClone(entry.question))),
+    metadata: {
+      "org.dqquestionbank.paper": {
+        source_set_id: state.current.id,
+        sections: sections.map(group => ({
+          title: group.title,
+          questions: group.entries.map(({ question, points }) => ({ id: question.id, points })),
+        })),
+      },
+    },
   };
 }
 
@@ -1703,7 +1799,8 @@ function renderWorkspace(payload, persisted = true, view = "bank") {
   state.qualityHasRun = false;
   if (collectionChanged) {
     state.selectedQuestionIndex = 0;
-    state.paperQuestionIds = [];
+    clearPaperDraft();
+    document.querySelector("#paper-title").value = "Untitled paper";
     state.reviewedQuestionIds = [];
     state.recycleIds = [];
   }
@@ -2064,14 +2161,28 @@ document.querySelector("#review-import").addEventListener("click", () => {
 });
 document.querySelector("#add-all-to-paper").addEventListener("click", () => {
   if (!state.current) return;
-  state.paperQuestionIds = state.current.questions.map((question) => question.id);
+  state.paperQuestionIds = activeQuestions().map(question => question.id);
   renderQuestionResults();
   renderPaperCenter();
 });
 document.querySelector("#clear-paper").addEventListener("click", () => {
-  state.paperQuestionIds = [];
+  clearPaperDraft();
   renderQuestionResults();
   renderPaperCenter();
+});
+document.querySelector("#add-paper-section").addEventListener("submit", event => {
+  event.preventDefault();
+  const input = document.querySelector("#paper-section-title");
+  const title = input.value.trim();
+  const match = state.paperSections.some(item => item.toLocaleLowerCase() === title.toLocaleLowerCase());
+  if (!title || match) {
+    setStatus(match ? "A section already has that title." : "Enter a section title.", true);
+    return;
+  }
+  state.paperSections.push(title);
+  input.value = "";
+  renderPaperCenter();
+  setStatus("Section added. Assign questions using the section menu.");
 });
 document.querySelector("#export-paper").addEventListener("click", () => {
   exportPaperDraft();

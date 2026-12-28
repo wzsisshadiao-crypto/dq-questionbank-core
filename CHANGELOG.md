@@ -2,6 +2,15 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.5.0]
+
+- Add sections and per-question points to Paper Center. Keep section order,
+  question order and scores in canonical JSON exports.
+- Save independent paper copies. Find them by title or ID, reopen them
+  after restarting the local app and export the original snapshot.
+- Existing collections need no migration. Keep the local `papers/` directory
+  when moving or rolling back the workspace.
+
 ## [1.4.0]
 
 - Open canonical JSON, DQ Markdown, simple LaTeX and convention-based Word

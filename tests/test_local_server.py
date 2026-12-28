@@ -138,6 +138,39 @@ class LocalServerTests(unittest.TestCase):
                 self.assertEqual(400, self.request("POST", "/api/import/preview", invalid)[0])
         self.assertEqual([], self.request("GET", "/api/sets")[1]["sets"])
 
+    def test_paper_snapshot_is_separate_and_cannot_be_replaced(self):
+        source = sample_payload()
+        self.assertEqual(201, self.request("POST", "/api/import", source)[0])
+        question_id = source["questions"][0]["id"]
+        sections = [{"title": "Part I", "questions": [{"id": question_id, "points": 5}]}]
+        paper = {
+            **source, "id": "synthetic-paper", "title": "First synthetic paper",
+            "metadata": {"org.dqquestionbank.paper": {"sections": sections}},
+        }
+        self.assertEqual((201, paper), self.request("POST", "/api/papers", paper))
+        self.assertEqual(409, self.request("POST", "/api/papers", {**paper, "title": "New title"})[0])
+        source["questions"][0]["stem"]["blocks"][0]["text"] = "Revised source"
+        self.assertEqual(200, self.request("PUT", "/api/sets/synthetic-set", source)[0])
+        status, stored = self.request("GET", "/api/papers/synthetic-paper")
+        self.assertEqual(200, status)
+        self.assertEqual("Example", stored["questions"][0]["stem"]["blocks"][0]["text"])
+        self.assertEqual(sections, stored["metadata"]["org.dqquestionbank.paper"]["sections"])
+        for invalid in [
+            [{"title": "Part I", "questions": [{"id": "unknown", "points": 5}]}],
+            [{"title": "Part I", "questions": [{"id": source["questions"][0]["id"], "points": -1}]}],
+        ]:
+            broken = {**paper, "id": "invalid-paper", "metadata": {
+                "org.dqquestionbank.paper": {"sections": invalid},
+            }}
+            self.assertEqual(400, self.request("POST", "/api/papers", broken)[0])
+        self.assertEqual(404, self.request("GET", "/api/papers/invalid-paper")[0])
+        self.assertEqual(["synthetic-paper"], [
+            item["id"] for item in self.request("GET", "/api/papers")[1]["papers"]
+        ])
+        self.assertEqual(["synthetic-set"], [
+            item["id"] for item in self.request("GET", "/api/sets")[1]["sets"]
+        ])
+
     def test_import_list_and_load(self):
         status, body = self.request("POST", "/api/import", sample_payload())
         self.assertEqual(201, status)

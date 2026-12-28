@@ -17,9 +17,9 @@ _SAFE_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 class WorkspaceStorage:
     """Store one canonical JSON document per set under a workspace directory."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, archive: bool = False) -> None:
         self.root = Path(root).expanduser()
-        self.question_sets = self.root / "question_sets"
+        self.question_sets = self.root / ("papers" if archive else "question_sets")
         self._initialize()
 
     def list_sets(self) -> list[dict[str, Any]]:
@@ -83,7 +83,7 @@ class WorkspaceStorage:
             raise ValueError("Workspace root must not be a symbolic link.")
         self.root.mkdir(parents=True, exist_ok=True)
         if self.question_sets.exists() and self.question_sets.is_symlink():
-            raise ValueError("Workspace question_sets directory must not be a symbolic link.")
+            raise ValueError("Workspace storage directory must not be a symbolic link.")
         self.question_sets.mkdir(exist_ok=True)
 
     def _path_for(self, question_set_id: str) -> Path:
