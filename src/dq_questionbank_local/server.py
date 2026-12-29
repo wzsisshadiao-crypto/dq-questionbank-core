@@ -11,8 +11,12 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
+
+from dq_questionbank.formats.docx import DocxExporter
+from dq_questionbank.models import QuestionSet
 
 from .case_database import CaseDatabase, CaseDatabaseError, SyntheticCaseDatabase
 from .document_import import convert_document
@@ -202,6 +206,9 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/papers":
             self._save_paper()
             return
+        if path == "/api/export/docx":
+            self._export_docx()
+            return
         if path == "/api/import/preview":
             self._preview_import()
             return
@@ -287,6 +294,49 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_error(HTTPStatus.BAD_REQUEST, "Question set cannot be read safely.")
             return
         self._send_json(HTTPStatus.OK, payload, revision=True)
+
+    def _export_docx(self) -> None:
+        if self.headers.get("X-Workspace-Key", self.workspace_key) != self.workspace_key:
+            self._send_error(HTTPStatus.PRECONDITION_FAILED, "Workspace changed. Reload.")
+            return
+        try:
+            payload = validate_question_set(self._read_request_json())
+            if not payload["questions"]:
+                raise ValidationError("Select at least one question to export.")
+            _validate_paper_layout(payload)
+            layout = payload.get("metadata", {}).get("org.dqquestionbank.paper", {})
+            with TemporaryDirectory(prefix="dq-docx-") as directory:
+                output = Path(directory) / "output.docx"
+                DocxExporter().dump(
+                    QuestionSet.from_dict(payload), output, embedded_only=True,
+                    paper_sections=layout.get("sections"),
+                )
+                data = output.read_bytes()
+        except RuntimeError as exc:
+            if str(exc).startswith("DOCX support requires:"):
+                self._send_error(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    "Word export requires the docx extra. See the installation guide.",
+                )
+            else:
+                self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, "Unable to create Word document.")
+            return
+        except (ValueError, TypeError, RecursionError):
+            self._send_error(HTTPStatus.BAD_REQUEST, "The question set cannot be exported to Word.")
+            return
+        except OSError:
+            self._send_error(HTTPStatus.INTERNAL_SERVER_ERROR, "Unable to create Word document.")
+            return
+        self.send_response(HTTPStatus.OK)
+        self.send_header(
+            "Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Disposition", 'attachment; filename="questions.docx"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Workspace-Key", self.workspace_key)
+        self.end_headers()
+        self.wfile.write(data)
 
     def _preview_import(self, *, convert: bool = False) -> None:
         """Check a candidate without creating a collection or touching the search index."""

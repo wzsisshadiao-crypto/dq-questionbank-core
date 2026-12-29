@@ -950,6 +950,7 @@ function renderPaperCenter() {
   const selectedIds = new Set(selectedPaperQuestions().map(question => question.id));
   state.paperQuestionIds = state.paperQuestionIds.filter(id => selectedIds.has(id));
   document.querySelector("#save-paper").disabled = !selectedIds.size;
+  document.querySelector("#export-paper-word").disabled = !selectedIds.size;
   for (const id of state.paperAssignments.keys()) {
     if (!selectedIds.has(id)) state.paperAssignments.delete(id);
   }
@@ -1522,6 +1523,44 @@ function renderExportCenter() {
   document.querySelector("#export-set-detail").textContent = `${state.current.questions.length} questions · schema ${state.current.schema_version}`;
   document.querySelector("#export-paper-detail").textContent = `${state.paperQuestionIds.length} question${state.paperQuestionIds.length === 1 ? "" : "s"} selected`;
   document.querySelector("#export-center-paper").disabled = !state.paperQuestionIds.length;
+  document.querySelector("#export-center-paper-word").disabled = !state.paperQuestionIds.length;
+}
+
+async function downloadWord(payload, button, report = setStatus) {
+  if (!payload?.questions.length) {
+    report("Select at least one question to export.", true);
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/export/docx", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Workspace-Key": workspaceKey },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Word export failed.");
+    }
+    if (response.headers.get("X-Workspace-Key") !== workspaceKey) {
+      throw new Error("Workspace changed. Reload this page.");
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = payload.id + ".docx";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    report("Word document downloaded.");
+  } catch (error) {
+    report(error.message, true);
+  } finally {
+    if (button.id === "export-paper-word" || button.id === "export-center-paper-word") {
+      button.disabled = !state.paperQuestionIds.length;
+    } else {
+      button.disabled = false;
+    }
+  }
 }
 
 function exportPaperDraft() {
@@ -2195,6 +2234,14 @@ document.querySelector("#review-all").addEventListener("click", () => {
 document.querySelector("#review-to-paper").addEventListener("click", () => setView("paper"));
 document.querySelector("#export-center-set").addEventListener("click", exportCurrentSet);
 document.querySelector("#export-center-paper").addEventListener("click", exportPaperDraft);
+for (const id of ["#export-paper-word", "#export-center-paper-word"]) {
+  document.querySelector(id).addEventListener("click", event => {
+    if (state.current) downloadWord(paperPayload(), event.currentTarget);
+  });
+}
+document.querySelector("#export-center-set-word").addEventListener("click", event => {
+  downloadWord(state.current, event.currentTarget);
+});
 document.querySelector("#run-quality").addEventListener("click", runQualityChecks);
 document.querySelector("#quality-view").addEventListener("click", (event) => {
   const filter = event.target.closest("[data-quality-filter]");

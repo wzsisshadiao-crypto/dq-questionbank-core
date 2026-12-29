@@ -308,6 +308,20 @@ and a conventional DOCX representation. These formats are appropriate for API
 exchange, versioning, downstream conversion, and simple documents. JSON is the
 highest-fidelity representation of the canonical model.
 
+#### Download a Word file
+
+Install the optional `docx` extra, then use **Export Center** for a collection
+or a paper draft. **Paper Center** also provides **Export Word** for a draft,
+and **Saved papers** provides **Export saved Word** for the archived copy.
+
+Word shows section headings, question points and the total when the paper has
+a saved layout. Embedded PNG and JPEG images up to 1,000,000 bytes are
+included without retrieving external or local file references. Other images
+appear as reference labels. DQ writes formulas as styled LaTeX text. Its
+document importer recognizes those runs as formula blocks and keeps embedded
+images in sequence. Complex tables retain the adapter's text representation.
+Keep canonical JSON for the full paper layout, metadata and interchange.
+
 #### Primary high-fidelity Word workflow
 
 The mature application's main publishing route is a local Word macro workflow.
