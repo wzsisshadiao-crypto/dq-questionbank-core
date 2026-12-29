@@ -109,6 +109,7 @@
               <button id="open-paper-archive" class="action-btn secondary" type="button">Saved papers</button>
               <button id="save-paper" class="action-btn secondary" type="button" disabled>Save paper</button>
               <button id="clear-paper" class="action-btn secondary" type="button">Clear paper</button>
+              <button id="export-paper-word" class="action-btn secondary" type="button">Export Word</button>
               <button id="export-paper" class="action-btn primary" type="button">Export paper JSON</button>
             </div>
           </header>
@@ -215,6 +216,7 @@
               <h2>Question Set JSON</h2>
               <p>Preserves every public canonical field for migration, backup, or another adapter.</p>
               <strong id="export-set-detail">No active collection</strong>
+              <button id="export-center-set-word" class="action-btn secondary" type="button">Download collection Word</button>
               <button id="export-center-set" class="action-btn primary" type="button">Download collection JSON</button>
             </article>
             <article class="export-option card">
@@ -222,6 +224,7 @@
               <h2>Paper JSON</h2>
               <p>Preserves the current Paper Center order as a separate canonical question set.</p>
               <strong id="export-paper-detail">0 questions selected</strong>
+              <button id="export-center-paper-word" class="action-btn secondary" type="button">Download paper Word</button>
               <button id="export-center-paper" class="action-btn primary" type="button">Download paper JSON</button>
             </article>
             <article class="export-option card export-reference">
@@ -439,6 +442,7 @@
       <article id="archived-paper" hidden>
         <div class="view-actions">
           <button id="paper-archive-back" type="button" class="action-btn secondary">Back to saved papers</button>
+          <button id="download-archived-word" type="button" class="action-btn secondary">Export saved Word</button>
           <button id="download-archived-paper" type="button" class="action-btn primary">Export saved JSON</button>
         </div>
         <h3 id="archived-paper-title"></h3>

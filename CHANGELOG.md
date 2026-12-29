@@ -2,6 +2,14 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.6.0]
+
+- Download Word files for a collection, a paper draft or an archived paper.
+  Section headings and points are visible in the Word copy.
+- Re-import DQ-generated Word files with styled LaTeX and embedded PNG or JPEG
+  images in order. Existing workspaces need no migration. Canonical JSON
+  remains the full-fidelity interchange format.
+
 ## [1.5.0]
 
 - Add sections and per-question points to Paper Center. Keep section order,

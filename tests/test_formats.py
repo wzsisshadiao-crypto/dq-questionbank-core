@@ -73,6 +73,33 @@ class FormatTests(unittest.TestCase):
         )
 
     @unittest.skipIf(importlib.util.find_spec("docx") is None, "python-docx is optional")
+    def test_docx_preserves_embedded_image_position_and_styled_formulas(self):
+        image = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        content = Content([
+            ContentBlock(type="image", asset_id="diagram", alt_text="Synthetic dot"),
+            ContentBlock(type="text", text=" Between "),
+            ContentBlock(type="math", latex="x^2", metadata={"display": True}),
+            ContentBlock(type="text", text=" and "),
+            ContentBlock(type="math", latex="y+1"),
+        ])
+        question = Question("q1", "short_answer", content, assets=[
+            Asset("diagram", "image", f"data:image/png;base64,{image}", "image/png"),
+        ])
+        target = self.tmp_path / "mixed.docx"
+        DocxExporter().dump(QuestionSet("mixed", "Mixed", [question]), target, embedded_only=True)
+        imported = DocxImporter().load(target, assets_dir=self.tmp_path / "assets")
+        loaded = imported.questions[0]
+        self.assertEqual(["image", "text", "math", "text", "math"],
+                         [block.type for block in loaded.stem.blocks])
+        self.assertEqual("Synthetic dot", loaded.stem.blocks[0].alt_text)
+        self.assertEqual("x^2", loaded.stem.blocks[2].latex)
+        self.assertEqual({"display": True}, loaded.stem.blocks[2].metadata)
+        self.assertEqual("y+1", loaded.stem.blocks[4].latex)
+        self.assertEqual(base64.b64decode(image), (self.tmp_path / loaded.assets[0].uri).read_bytes())
+
+    @unittest.skipIf(importlib.util.find_spec("docx") is None, "python-docx is optional")
     def test_docx_extracts_embedded_image_to_explicit_asset_directory(self):
         image_bytes = base64.b64decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="

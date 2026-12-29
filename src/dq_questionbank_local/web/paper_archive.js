@@ -152,6 +152,9 @@
     showList();
     filter.focus();
   });
+  element("download-archived-word").addEventListener("click", event => {
+    if (selected) downloadWord(selected, event.currentTarget, message => { status.textContent = message; });
+  });
   element("download-archived-paper").addEventListener("click", () => {
     if (selected) downloadJson(selected, selected.id + ".json");
   });
