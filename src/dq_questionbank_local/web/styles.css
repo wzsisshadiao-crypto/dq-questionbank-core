@@ -773,3 +773,7 @@ button.import-drop-zone:hover { background: var(--surface); border-color: var(--
 .paper-row-controls select { max-width: 12rem; }
 .paper-row-controls input { width: 5rem; }
 #archived-paper-questions ol { padding-left: 24px; }
+
+.quality-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.quality-status-count { color: var(--muted); font-size: .75rem; margin: 0; }
+#quality-return { margin-bottom: 12px; }

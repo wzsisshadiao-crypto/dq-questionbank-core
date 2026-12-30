@@ -182,13 +182,19 @@
           <div id="quality-metrics" class="metric-strip"></div>
           <div class="quality-layout">
             <aside class="quality-sidebar card">
+              <label for="quality-review-filter">Review status</label>
+              <select id="quality-review-filter">
+                <option value="open">Open findings</option>
+                <option value="reviewed">Reviewed warnings</option>
+              </select>
+              <p class="quality-status-count">Reviewed <span id="quality-reviewed-count">0</span></p>
               <strong>Severity</strong>
               <button class="quality-filter active" type="button" data-quality-filter="all">All findings <span id="quality-all-count">0</span></button>
               <button class="quality-filter" type="button" data-quality-filter="error">Errors <span id="quality-error-count">0</span></button>
               <button class="quality-filter" type="button" data-quality-filter="warning">Warnings <span id="quality-warning-count">0</span></button>
             </aside>
             <section class="quality-queue card">
-              <div class="work-panel-heading"><div><h2>Review queue</h2><p id="quality-note">Run checks to build the queue.</p></div></div>
+              <div class="work-panel-heading"><div><h2 id="quality-queue-title" tabindex="-1">Review queue</h2><p id="quality-note">Run checks to build the queue.</p></div></div>
               <div id="quality-findings" class="quality-findings"></div>
             </section>
           </div>
@@ -299,6 +305,7 @@
             </aside>
             <div id="question-list" class="editor-question-list"></div>
             <aside class="editor-audit-panel card">
+              <button id="quality-return" class="action-btn secondary" type="button" hidden>Back to quality queue</button>
               <div class="editor-audit-heading"><h2>Correction Panel</h2><button id="editor-run-quality" class="action-btn secondary" type="button">Run checks</button></div>
               <div class="editor-audit-score"><span>Attention</span><strong id="editor-quality-count">-</strong><small id="editor-quality-summary">Checks have not run.</small></div>
               <section class="editor-audit-section">
@@ -430,6 +437,7 @@
     <script src="/table_edit.js"></script>
     <script src="/draft_recovery.js"></script>
     <script src="/embedded_image.js"></script>
+    <script src="/quality_review.js"></script>
     <script src="/app.js"></script>
     <dialog id="paper-archive" class="draft-dialog" aria-labelledby="paper-archive-title">
       <header>

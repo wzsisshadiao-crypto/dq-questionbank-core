@@ -53,6 +53,7 @@ _KATEX_FONT_FILES = {
 _STATIC_FILES = {
     "/": "index.html",
     "/app.js": "app.js",
+    "/quality_review.js": "quality_review.js",
     "/paper_archive.js": "paper_archive.js",
     "/embedded_image.js": "embedded_image.js",
     "/import_review.js": "import_review.js",
