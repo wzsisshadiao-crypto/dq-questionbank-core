@@ -297,6 +297,20 @@ does not become a second source of truth.
 The full quality workflow is a **migration target**. Public extraction will use
 synthetic findings and generic rules, not private correction history.
 
+#### Review and correct quality findings
+
+Open **Quality Center** and run checks. Use **Open in Editor** to focus the
+question field. Saving a correction from this route reruns checks and returns
+to the queue. **Back to quality queue** reruns checks against the saved
+collection. The editor retains unfinished changes through its draft workflow.
+
+Use **Mark reviewed** for a warning you have checked. Switch to **Reviewed
+warnings** to inspect it or use **Reopen warning** to put it back in the open
+queue. Errors stay open until corrected. Reviews are stored in the current
+browser profile and apply to one workspace, collection and saved revision.
+A changed revision requires review again. Draft checks and errors remain
+visible. Existing collections need no migration.
+
 ### 8. Export for interchange or for real Word authoring
 
 The project distinguishes semantic interchange from document publishing.

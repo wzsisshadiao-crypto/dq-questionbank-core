@@ -16,6 +16,8 @@ const state = {
   qualityFindings: [],
   qualityFilter: "all",
   qualityHasRun: false,
+  qualityReview: null,
+  qualityReturn: null,
   reviewedQuestionIds: [],
   recycleIds: [],
   importSummary: null,
@@ -470,7 +472,11 @@ function setView(view) {
   else if (view === "export") renderExportCenter();
   else if (view === "recycle") renderRecycleBin();
   if (returningToBank) restoreBankFocus();
-  if (view !== "editor") state.bankReturn = null;
+  if (view !== "editor") {
+    state.bankReturn = null;
+    state.qualityReturn = null;
+    document.querySelector("#quality-return").hidden = true;
+  }
 }
 
 function restoreBankFocus() {
@@ -1212,13 +1218,18 @@ function inspectContentMath(findings, question, questionIndex, field, content) {
 }
 
 function makeFinding(severity, question, questionIndex, field, message) {
-  return { severity, questionId: question.id, questionIndex, field, message };
+  const id = JSON.stringify([question.id, questionIndex, field, message]);
+  return { id, severity, questionId: question.id, questionIndex, field, message };
 }
 
 function runQualityChecks() {
   const findings = [];
   const seen = new Set();
-  const payload = state.view === "editor" ? collectPayload() : state.current;
+  const draft = state.view === "editor" && state.editorDirty;
+  const payload = draft ? collectPayload() : state.current;
+  state.qualityReview = globalThis.dqQualityReview.forRevision(
+    !draft && workspaceKey && state.revision ? [workspaceKey, state.selectedId, state.revision] : null,
+  );
   for (const [questionIndex, question] of (payload?.questions || []).entries()) {
     if (seen.has(question.id)) findings.push(makeFinding("error", question, questionIndex, "metadata", "Duplicate question ID."));
     seen.add(question.id);
@@ -1234,7 +1245,7 @@ function runQualityChecks() {
     inspectContentMath(findings, question, questionIndex, "solution", question.solution);
     addMathFindings(findings, question, questionIndex, "answer", answerText(question.answer));
   }
-  state.qualityFindings = findings;
+  state.qualityFindings = [...new Map(findings.map(finding => [finding.id, finding])).values()];
   state.qualityHasRun = true;
   renderQualityCenter();
   updateEditorAudit();
@@ -1412,7 +1423,16 @@ function renderQualityCenter() {
   document.querySelector("#quality-all-count").textContent = String(state.qualityFindings.length);
   document.querySelector("#quality-error-count").textContent = String(errors.length);
   document.querySelector("#quality-warning-count").textContent = String(warnings.length);
-  const visible = state.qualityFindings.filter((finding) => state.qualityFilter === "all" || finding.severity === state.qualityFilter);
+  const review = state.qualityReview;
+  const reviewed = review?.read() || new Set();
+  const isReviewed = finding => finding.severity === "warning" && reviewed.has(finding.id);
+  const showReviewed = document.querySelector("#quality-review-filter").value === "reviewed";
+  const visible = state.qualityFindings.filter(finding => {
+    const matchesSeverity = state.qualityFilter === "all" || finding.severity === state.qualityFilter;
+    return matchesSeverity && isReviewed(finding) === showReviewed;
+  });
+  document.querySelector("#quality-reviewed-count").textContent =
+    String(state.qualityFindings.filter(isReviewed).length);
   document.querySelector("#quality-note").textContent = !state.qualityHasRun
     ? "Run checks to build the queue."
     : state.qualityFindings.length
@@ -1420,6 +1440,7 @@ function renderQualityCenter() {
       : "All deterministic checks passed.";
   for (const finding of visible) {
     const item = document.createElement("article");
+    item.dataset.findingId = finding.id;
     item.className = `quality-finding ${finding.severity}`;
     const copy = document.createElement("div");
     const heading = document.createElement("strong");
@@ -1432,7 +1453,27 @@ function renderQualityCenter() {
     action.type = "button";
     action.textContent = "Open in Editor";
     action.addEventListener("click", () => openQualityFinding(finding));
-    item.append(copy, action);
+    const actions = document.createElement("div");
+    actions.className = "quality-actions";
+    actions.append(action);
+    if (finding.severity === "warning" && review) {
+      const disposition = document.createElement("button");
+      disposition.className = "action-btn secondary compact-action";
+      disposition.type = "button";
+      const done = isReviewed(finding);
+      disposition.textContent = done ? "Reopen warning" : "Mark reviewed";
+      disposition.addEventListener("click", () => {
+        if (!review.set(finding.id, !done)) {
+          setStatus("Browser storage is unavailable. The review was not saved.", true);
+          return;
+        }
+        renderQualityCenter();
+        setStatus(done ? "Warning reopened." : "Warning marked reviewed for this saved revision.");
+        focusQualityQueue();
+      });
+      actions.append(disposition);
+    }
+    item.append(copy, actions);
     queue.append(item);
   }
   if (!visible.length) {
@@ -1450,13 +1491,52 @@ function appendEmptyState(container, message) {
   container.append(empty);
 }
 
+function focusQualityQueue(findingId) {
+  const rows = document.querySelectorAll("#quality-findings [data-finding-id]");
+  const row = [...rows].find(item => item.dataset.findingId === findingId);
+  (row?.querySelector("button") || document.querySelector("#quality-queue-title")).focus();
+}
+
+function returnToQuality() {
+  const findingId = state.qualityReturn;
+  setView("quality");
+  if (state.view !== "quality") return;
+  runQualityChecks();
+  focusQualityQueue(findingId);
+}
+
 function openQualityFinding(finding) {
-  state.selectedQuestionIndex = finding.questionIndex;
+  const cards = [...questionList.children];
+  const matches = card => card.querySelector(".question-id")?.value.trim() === finding.questionId;
+  const cardAtIndex = cards[finding.questionIndex];
+  const matchingCards = cards.filter(matches);
+  const index = matchingCards.length === 1 ? cards.indexOf(matchingCards[0])
+    : !state.editorDirty && cardAtIndex && matches(cardAtIndex) ? finding.questionIndex : -1;
+  if (index < 0) {
+    setStatus("This question changed in the editor draft. Save or discard it, then run checks again.", true);
+    return;
+  }
+  state.selectedQuestionIndex = index;
+  state.qualityReturn = finding.id;
+  document.querySelector("#quality-return").hidden = false;
   setView("editor");
   updateEditorSelection();
-  const card = document.querySelector(".edit-question-card:not([hidden])");
-  const target = finding.field === "metadata" ? card : card?.querySelector(`[data-editor-section="${finding.field}"]`);
-  target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const field = cards[index].querySelector('[data-editor-section="' + finding.field + '"]');
+  if (!field) return;
+  if (field.querySelector("textarea") && !field.classList.contains("source-open")) {
+    field.querySelector(".editor-source-toggle")?.click();
+  }
+  let selector = "select, textarea, button";
+  if (finding.field === "metadata") {
+    selector = finding.message.startsWith("Subject") ? ".question-subject" : ".question-id";
+  } else if (field.querySelector(":scope > textarea")) {
+    selector = ":scope > textarea";
+  }
+  const control = [...field.querySelectorAll(selector)].find(item => item.getClientRects().length && !item.disabled);
+  setActiveEditorField(finding.field);
+  editorNavScrollLockUntil = Date.now() + 600;
+  field.scrollIntoView({ block: "center" });
+  control?.focus({ preventScroll: true });
 }
 
 function toggleQuestionReviewed(questionId) {
@@ -1836,6 +1916,8 @@ function renderWorkspace(payload, persisted = true, view = "bank") {
   state.type = "";
   state.qualityFindings = [];
   state.qualityHasRun = false;
+  state.qualityReview = null;
+  document.querySelector("#quality-review-filter").value = "open";
   if (collectionChanged) {
     state.selectedQuestionIndex = 0;
     clearPaperDraft();
@@ -2105,7 +2187,8 @@ async function saveEditor(copyId = null) {
       populateEditor(saved);
       renderBank(saved);
       if (searchMode.value === "stem-phrase") scheduleStemSearch();
-      setView("bank");
+      if (state.qualityReturn) returnToQuality();
+      else setView("bank");
     } else {
       renderWorkspace(saved);
     }
@@ -2243,6 +2326,11 @@ document.querySelector("#export-center-set-word").addEventListener("click", even
   downloadWord(state.current, event.currentTarget);
 });
 document.querySelector("#run-quality").addEventListener("click", runQualityChecks);
+document.querySelector("#quality-return").addEventListener("click", returnToQuality);
+document.querySelector("#quality-review-filter").addEventListener("change", renderQualityCenter);
+window.addEventListener("storage", event => {
+  if (state.view === "quality" && state.qualityReview?.key === event.key) renderQualityCenter();
+});
 document.querySelector("#quality-view").addEventListener("click", (event) => {
   const filter = event.target.closest("[data-quality-filter]");
   if (!filter) return;

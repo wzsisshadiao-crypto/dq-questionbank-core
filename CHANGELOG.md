@@ -2,6 +2,14 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.7.0]
+
+- Open checks at the affected editor field and return to a refreshed queue
+  after saving corrections.
+- Mark warnings reviewed and reopen them from the reviewed filter. Browser
+  review state applies to the saved revision. Existing collections need no
+  migration and retain their canonical format on downgrade.
+
 ## [1.6.0]
 
 - Download Word files for a collection, a paper draft or an archived paper.
