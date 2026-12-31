@@ -15,13 +15,17 @@ AI 辅助修正和多格式导出。题目内容可以使用中文或其他语�
 需要 Python 3.10 或更新版本。三条路径任选其一：
 
 1. **下载即用**：下载仓库 ZIP 或 clone → 解压 → 双击 `start.bat`（macOS/Linux 运行 `sh start.sh`）；
-2. **安装 GitHub 发行包**：从 [Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) 下载 wheel，在下载目录执行 `python -m pip install dq_questionbank_core-1.7.0-py3-none-any.whl`，然后运行 `dq-local`（`dq` 命令行工具同包提供）；
+2. **安装 GitHub 发行包**：从 [Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) 下载 wheel，在下载目录执行 `python -m pip install dq_questionbank_core-1.8.0-py3-none-any.whl`，然后运行 `dq-local`（`dq` 命令行工具同包提供）；
 3. **源码终端**：进入仓库目录执行 `python run.py`。
 
 浏览器自动打开 `http://127.0.0.1:8766`——程序仅在本机回环地址启动服务，
 首次启动进入空工作区。点击 **Open public case** 可从 JSON 在内存中生成十道原创合成题，并保存一份可编辑的 JSON 题集。
 所有数据留在你的电脑上。第一次使用的完整走查见
 [Wiki Getting Started](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/wiki/Getting-Started)。
+
+## v1.8.0 教学索引
+
+进入 **Teaching Index**，按标签、分类体系、学科或题源浏览当前题集。点击 **View question** 可展开答案和解析、加入组卷草稿或前往编辑。返回时保留原分组和页码，也可以从详情切换到同题的其他分组。题库卡片的 **Teaching Index** 按钮可以反向定位。索引从题集已有元数据生成，升级无需数据迁移。[教学索引操作说明](docs/product-workflow.md#browse-the-teaching-index)
 
 ## v1.7.0 质检复核与纠错
 
@@ -41,7 +45,7 @@ AI 辅助修正和多格式导出。题目内容可以使用中文或其他语�
 2. 逐题检查题干、公式、选项、答案及内嵌图片，勾选要入库的题，填写题源标题、年份和位置。**Fill missing titles and years** 仅补齐空缺，遇到标题或年份冲突会跳过该题，题源位置仍需单独填写。
 3. 确认后写入勾选的题目。同名 ID 会阻止覆盖，可在预览中更换 ID。重新打开后，用 **Exact ID** 或 **Exact source title** 配合年份检索。
 
-单文件及转换后的题集上限为 5 MiB。Word 导入需要安装可选依赖。安装 wheel 时，可执行 `python -m pip install "dq_questionbank_core-1.7.0-py3-none-any.whl[docx]"`。支持的文档约定见[导入说明](docs/product-workflow.md#review-a-file-before-import)。小型内嵌 PNG、JPEG 和 WebP 可在预览和题库中查看。外部地址与本机文件仅显示引用。取消或刷新会丢弃预览中的修改。已入库的题集无需迁移。
+单文件及转换后的题集上限为 5 MiB。Word 导入需要安装可选依赖。安装 wheel 时，可执行 `python -m pip install "dq_questionbank_core-1.8.0-py3-none-any.whl[docx]"`。支持的文档约定见[导入说明](docs/product-workflow.md#review-a-file-before-import)。小型内嵌 PNG、JPEG 和 WebP 可在预览和题库中查看。外部地址与本机文件仅显示引用。取消或刷新会丢弃预览中的修改。已入库的题集无需迁移。
 
 ## v1.3.0 从空库开始编辑
 

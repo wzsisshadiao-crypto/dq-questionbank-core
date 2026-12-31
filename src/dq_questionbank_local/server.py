@@ -54,6 +54,7 @@ _STATIC_FILES = {
     "/": "index.html",
     "/app.js": "app.js",
     "/quality_review.js": "quality_review.js",
+    "/teaching_index.js": "teaching_index.js",
     "/paper_archive.js": "paper_archive.js",
     "/embedded_image.js": "embedded_image.js",
     "/import_review.js": "import_review.js",

@@ -99,6 +99,10 @@ function loadApp() {
   sandbox.dqFormula = require("../../src/dq_questionbank_local/web/formula.js");
   sandbox.katex = { render() { throw new Error("no katex in these tests"); } };
   vm.createContext(sandbox);
+  for (const name of ["pagination.js", "teaching_index.js"]) {
+    const source = fs.readFileSync(path.join(REPOSITORY_ROOT, "src", "dq_questionbank_local", "web", name), "utf8");
+    vm.runInContext(source, sandbox, { filename: name });
+  }
   vm.runInContext(APP_SOURCE, sandbox, { filename: "app.js" });
   return sandbox;
 }
