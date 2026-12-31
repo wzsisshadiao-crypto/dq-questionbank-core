@@ -5,11 +5,17 @@
 [![CI](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml/badge.svg)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v1.7.0-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
+[![Release](https://img.shields.io/badge/release-v1.8.0-informational)](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases)
 [![PyPI](https://img.shields.io/pypi/v/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 [![Downloads](https://img.shields.io/pypi/dm/dq-questionbank-core)](https://pypi.org/project/dq-questionbank-core/)
 
 ## Current development focus
+
+**v1.8.0 — Teaching Index.** Browse the current collection by tag,
+taxonomy, subject or source. Open a question with its answer and solution,
+edit it or add it to a paper draft, then follow its other groups. A question
+card in the bank can also open its indexed location.
+[Teaching Index workflow](docs/product-workflow.md#browse-the-teaching-index)
 
 **v1.7.0 — Quality review and correction.** Open a finding directly at its
 editor field. Saving a correction rechecks the saved collection and returns
@@ -97,7 +103,7 @@ points without creating a second API or schema specification.
 | Your situation | Do this |
 |---|---|
 | Just want to see it | Install Python 3.10+, then double-click `start.bat` from a clone or ZIP download (macOS/Linux: `sh start.sh`) |
-| Install from [GitHub Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) | Download the wheel and run `python -m pip install dq_questionbank_core-1.7.0-py3-none-any.whl` then run `dq-local` |
+| Install from [GitHub Releases](https://github.com/wzsisshadiao-crypto/dq-questionbank-core/releases) | Download the wheel and run `python -m pip install dq_questionbank_core-1.8.0-py3-none-any.whl` then run `dq-local` |
 | From a terminal | `python run.py` in the checkout |
 
 Your browser opens `http://127.0.0.1:8766` into an empty workspace on first launch.

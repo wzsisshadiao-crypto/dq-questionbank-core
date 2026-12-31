@@ -152,6 +152,10 @@ function loadApp(katexStub) {
   sandbox.dqFormula = require("../../src/dq_questionbank_local/web/formula.js");
   sandbox.katex = katexStub;
   vm.createContext(sandbox);
+  for (const name of ["pagination.js", "teaching_index.js"]) {
+    const source = fs.readFileSync(path.join(REPOSITORY_ROOT, "src", "dq_questionbank_local", "web", name), "utf8");
+    vm.runInContext(source, sandbox, { filename: name });
+  }
   vm.runInContext(TABLE_EDIT_SOURCE, sandbox, { filename: "table_edit.js" });
   vm.runInContext(APP_SOURCE, sandbox, { filename: "app.js" });
   for (const callback of documentListeners.DOMContentLoaded || []) callback();

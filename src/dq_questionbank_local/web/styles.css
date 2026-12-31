@@ -777,3 +777,19 @@ button.import-drop-zone:hover { background: var(--surface); border-color: var(--
 .quality-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .quality-status-count { color: var(--muted); font-size: .75rem; margin: 0; }
 #quality-return { margin-bottom: 12px; }
+.teaching-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  padding: 12px;
+}
+.teaching-controls label { display: grid; gap: 4px; min-width: 0; }
+.teaching-controls :is(input, select) { width: 100%; min-width: 0; }
+.teaching-count { color: var(--muted); padding: 0 12px 8px; }
+.teaching-pager, #teaching-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.teaching-pager { justify-content: space-between; padding: 12px; }
+#teaching-card { margin: 10px 0; }
+#teaching-groups-heading { font-size: 1rem; margin-bottom: 8px; }
+@media (max-width: 640px) {
+  .teaching-controls { grid-template-columns: minmax(0, 1fr); }
+}

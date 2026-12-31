@@ -311,6 +311,25 @@ browser profile and apply to one workspace, collection and saved revision.
 A changed revision requires review again. Draft checks and errors remain
 visible. Existing collections need no migration.
 
+### Browse the Teaching Index
+
+Open a collection and choose **Teaching Index**. Use **Group by** to switch
+between tag, taxonomy, subject and source. **Find group** searches displayed
+labels, including taxonomy codes and source years. A taxonomy group uses
+its system and code as its identity. Source groups use their title and year.
+Questions can appear in multiple groups. Missing metadata has its own group.
+
+Select a group and use **View question** to read the question, expand its
+answer and solution, edit it, or add it to a paper draft. **Back to group**
+returns to your page. The buttons below the card open the question's other
+groups for the selected grouping. To start from a question you already found,
+use **Teaching Index** on its Question Bank card. The group list reflects
+saved metadata and excludes recycled questions.
+
+This view is built in memory from the current collection and creates no
+index files. Existing and newly imported collections use the same fields.
+You can return to a previous release with the same workspace files.
+
 ### 8. Export for interchange or for real Word authoring
 
 The project distinguishes semantic interchange from document publishing.

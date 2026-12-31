@@ -14,6 +14,7 @@
         <div class="brand"><span class="brand-mark" aria-hidden="true">DQ</span><div><strong>QuestionBank</strong><small>Local workspace</small></div></div>
         <nav class="menu" aria-label="Primary workspace">
           <button id="question-bank-nav" class="menu-item active" type="button">Question Bank</button>
+          <button id="teaching-nav" class="menu-item" type="button" disabled>Teaching Index</button>
           <button id="paper-nav" class="menu-item" type="button" disabled>Paper Center</button>
           <button id="import-nav" class="menu-item" type="button">Import Center</button>
           <button id="editor-nav" class="menu-item" type="button" disabled>Editor Center</button>
@@ -174,6 +175,37 @@
           </div>
         </section>
 
+        <section id="teaching-view" class="view" hidden>
+          <header class="view-title-row"><h1>Teaching Index</h1></header>
+          <section id="teaching-directory" class="card" aria-label="Teaching groups">
+            <div class="teaching-controls">
+              <label>Group by
+                <select id="teaching-facet">
+                  <option value="tag">Tag</option>
+                  <option value="taxonomy">Taxonomy</option>
+                  <option value="subject">Subject</option>
+                  <option value="source">Source</option>
+                </select>
+              </label>
+              <label>Find group <input id="teaching-search" type="search"></label>
+              <label>Group <select id="teaching-group"></select></label>
+            </div>
+            <p id="teaching-count" class="teaching-count" role="status"></p>
+            <div id="teaching-rows"></div>
+            <nav id="teaching-pager" class="teaching-pager" aria-label="Teaching Index pages" hidden>
+              <button id="teaching-previous" class="action-btn secondary" type="button">Previous page</button>
+              <span id="teaching-page" aria-live="polite"></span>
+              <button id="teaching-next" class="action-btn secondary" type="button">Next page</button>
+            </nav>
+          </section>
+          <section id="teaching-detail" aria-label="Indexed question" hidden>
+            <button id="teaching-back" class="action-btn secondary" type="button">Back to group</button>
+            <div id="teaching-card"></div>
+            <h2 id="teaching-groups-heading">Groups for this question</h2>
+            <div id="teaching-groups" aria-labelledby="teaching-groups-heading"></div>
+          </section>
+        </section>
+
         <section id="quality-view" class="view" hidden>
           <header class="view-title-row">
             <div><h1>Quality Center</h1><p class="view-subtitle">Deterministic public checks for completeness, identifiers, and renderable mathematics.</p></div>
@@ -306,6 +338,7 @@
             <div id="question-list" class="editor-question-list"></div>
             <aside class="editor-audit-panel card">
               <button id="quality-return" class="action-btn secondary" type="button" hidden>Back to quality queue</button>
+              <button id="teaching-return" class="action-btn secondary" type="button" hidden>Back to Teaching Index</button>
               <div class="editor-audit-heading"><h2>Correction Panel</h2><button id="editor-run-quality" class="action-btn secondary" type="button">Run checks</button></div>
               <div class="editor-audit-score"><span>Attention</span><strong id="editor-quality-count">-</strong><small id="editor-quality-summary">Checks have not run.</small></div>
               <section class="editor-audit-section">
@@ -438,6 +471,7 @@
     <script src="/draft_recovery.js"></script>
     <script src="/embedded_image.js"></script>
     <script src="/quality_review.js"></script>
+    <script src="/teaching_index.js"></script>
     <script src="/app.js"></script>
     <dialog id="paper-archive" class="draft-dialog" aria-labelledby="paper-archive-title">
       <header>

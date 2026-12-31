@@ -88,6 +88,11 @@ function loadApp(sections, view) {
     createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
     querySelector: (selector) => {
       if (selector === ".edit-question-card:not([hidden])") return card;
+      if (selector === "#teaching-view") {
+        const teaching = makeStubElement("section");
+        teaching.querySelector = () => makeStubElement();
+        return teaching;
+      }
       return makeStubElement();
     },
     querySelectorAll: () => [],
@@ -113,6 +118,10 @@ function loadApp(sections, view) {
   sandbox.globalThis = sandbox;
   sandbox.dqFormula = require("../../src/dq_questionbank_local/web/formula.js");
   vm.createContext(sandbox);
+  for (const name of ["pagination.js", "teaching_index.js"]) {
+    const source = fs.readFileSync(path.join(REPOSITORY_ROOT, "src", "dq_questionbank_local", "web", name), "utf8");
+    vm.runInContext(source, sandbox, { filename: name });
+  }
   vm.runInContext(APP_SOURCE, sandbox, { filename: "app.js" });
   vm.runInContext(
     "globalThis.__syncHarness = { activeEditorFieldFromScroll, setActiveEditorField, state };"

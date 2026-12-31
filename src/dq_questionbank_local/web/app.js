@@ -18,6 +18,7 @@ const state = {
   qualityHasRun: false,
   qualityReview: null,
   qualityReturn: null,
+  teachingReturn: false,
   reviewedQuestionIds: [],
   recycleIds: [],
   importSummary: null,
@@ -67,12 +68,15 @@ const paperView = document.querySelector("#paper-view");
 const importView = document.querySelector("#import-view");
 const dataView = document.querySelector("#data-view");
 const qualityView = document.querySelector("#quality-view");
+const teachingView = document.querySelector("#teaching-view");
 const reviewView = document.querySelector("#review-view");
 const exportView = document.querySelector("#export-view");
 const paperNav = document.querySelector("#paper-nav");
 const importNav = document.querySelector("#import-nav");
 const dataNav = document.querySelector("#data-nav");
 const qualityNav = document.querySelector("#quality-nav");
+const teachingNav = document.querySelector("#teaching-nav");
+const teachingReturn = document.querySelector("#teaching-return");
 const reviewNav = document.querySelector("#review-nav");
 const exportNav = document.querySelector("#export-nav");
 const recycleView = document.querySelector("#recycle-view");
@@ -86,6 +90,7 @@ const viewElements = {
   editor: editorForm,
   data: dataView,
   quality: qualityView,
+  teaching: teachingView,
   review: reviewView,
   export: exportView,
   recycle: recycleView,
@@ -98,10 +103,18 @@ const viewNavigation = {
   editor: editorNav,
   data: dataNav,
   quality: qualityNav,
+  teaching: teachingNav,
   review: reviewNav,
   export: exportNav,
   recycle: recycleNav,
 };
+
+const teachingIndex = globalThis.dqTeachingIndex.mount(teachingView, {
+  getQuestions: () => state.current?.questions || [],
+  getRecycled: () => state.recycleIds,
+  makeRow: createWorkRow,
+  makeCard: (question, index) => makeQuestionCard(question, index, "teaching"),
+});
 
 function newQuestion(number) {
   return {
@@ -468,6 +481,7 @@ function setView(view) {
   else if (view === "import") renderImportCenter();
   else if (view === "data") renderBankData();
   else if (view === "quality") renderQualityCenter();
+  else if (view === "teaching") teachingIndex.render();
   else if (view === "review") renderReviewCenter();
   else if (view === "export") renderExportCenter();
   else if (view === "recycle") renderRecycleBin();
@@ -475,8 +489,15 @@ function setView(view) {
   if (view !== "editor") {
     state.bankReturn = null;
     state.qualityReturn = null;
+    state.teachingReturn = false;
     document.querySelector("#quality-return").hidden = true;
+    teachingReturn.hidden = true;
   }
+}
+
+function returnToTeaching() {
+  setView("teaching");
+  if (state.view === "teaching") teachingIndex.focusDetail();
 }
 
 function restoreBankFocus() {
@@ -565,7 +586,7 @@ function appendTextElement(container, className, text) {
   container.append(element);
 }
 
-function makeQuestionCard(question, index) {
+function makeQuestionCard(question, index, origin = "bank") {
   const card = document.createElement("article");
   card.className = "question-card";
   card.dataset.questionIndex = String(index);
@@ -655,14 +676,17 @@ function makeQuestionCard(question, index) {
   const inPaper = state.paperQuestionIds.includes(question.id);
   paper.textContent = inPaper ? "In paper" : "Add to paper";
   paper.disabled = inPaper;
-  paper.addEventListener("click", () => addQuestionToPaper(question.id));
+  paper.addEventListener("click", () => {
+    addQuestionToPaper(question.id);
+    paper.textContent = "In paper";
+    paper.disabled = true;
+  });
   actions.append(paper);
   const edit = document.createElement("button");
   edit.className = "expand-btn question-edit";
   edit.type = "button";
   edit.textContent = "Edit question";
   edit.addEventListener("click", () => {
-    state.bankReturn = { collectionId: state.selectedId, questionId: question.id };
     const editedIndex = state.editorDirty ? [...questionList.children].findIndex(
       card => JSON.parse(card.dataset.original).id === question.id || card.querySelector(".question-id").value === question.id,
     ) : index;
@@ -670,16 +694,32 @@ function makeQuestionCard(question, index) {
       setStatus("This question was removed in your draft. Save or discard your edits first.", true);
       return;
     }
+    if (origin === "teaching") {
+      state.teachingReturn = true;
+      teachingReturn.hidden = false;
+    } else {
+      state.bankReturn = { collectionId: state.selectedId, questionId: question.id };
+    }
     state.selectedQuestionIndex = editedIndex;
     editCurrentQuestion();
   });
   actions.append(edit);
-  const recycle = document.createElement("button");
-  recycle.className = "expand-btn";
-  recycle.type = "button";
-  recycle.textContent = "Recycle";
-  recycle.addEventListener("click", () => recycleQuestion(question.id));
-  actions.append(recycle);
+  if (origin === "bank") {
+    const locate = document.createElement("button");
+    locate.className = "expand-btn";
+    locate.type = "button";
+    locate.textContent = "Teaching Index";
+    locate.addEventListener("click", () => {
+      teachingIndex.locate(question.id);
+      returnToTeaching();
+    });
+    const recycle = document.createElement("button");
+    recycle.className = "expand-btn";
+    recycle.type = "button";
+    recycle.textContent = "Recycle";
+    recycle.addEventListener("click", () => recycleQuestion(question.id));
+    actions.append(locate, recycle);
+  }
   footer.append(meta, actions);
   card.append(header, body, footer);
   if (details) card.append(details);
@@ -1919,13 +1959,14 @@ function renderWorkspace(payload, persisted = true, view = "bank") {
   state.qualityReview = null;
   document.querySelector("#quality-review-filter").value = "open";
   if (collectionChanged) {
+    teachingIndex.reset();
     state.selectedQuestionIndex = 0;
     clearPaperDraft();
     document.querySelector("#paper-title").value = "Untitled paper";
     state.reviewedQuestionIds = [];
     state.recycleIds = [];
   }
-  for (const navigation of [paperNav, editorNav, dataNav, qualityNav]) navigation.disabled = false;
+  for (const navigation of [paperNav, editorNav, dataNav, qualityNav, teachingNav]) navigation.disabled = false;
   document.querySelector("#review-nav").disabled = false;
   document.querySelector("#export-nav").disabled = false;
   searchInput.value = "";
@@ -2187,7 +2228,10 @@ async function saveEditor(copyId = null) {
       populateEditor(saved);
       renderBank(saved);
       if (searchMode.value === "stem-phrase") scheduleStemSearch();
-      if (state.qualityReturn) returnToQuality();
+      if (state.teachingReturn) {
+        teachingIndex.restoreQuestion(saved.questions[state.selectedQuestionIndex]?.id);
+        returnToTeaching();
+      } else if (state.qualityReturn) returnToQuality();
       else setView("bank");
     } else {
       renderWorkspace(saved);
@@ -2257,6 +2301,8 @@ qualityNav.addEventListener("click", () => {
     runQualityChecks();
   }
 });
+teachingNav.addEventListener("click", () => setView("teaching"));
+teachingReturn.addEventListener("click", returnToTeaching);
 reviewNav.addEventListener("click", () => {
   if (state.current) {
     setView("review");

@@ -2,6 +2,15 @@
 
 All notable changes will be documented here. The project follows semantic versioning.
 
+## [1.8.0]
+
+- Browse a saved collection by tag, taxonomy system and code, subject, or
+  source title and year. Unassigned questions have their own groups.
+- Move between a question, its index groups, the editor, and the paper draft.
+  Bank cards open their indexed location, and returning to a group restores
+  the list page and keyboard focus where possible.
+- Existing collections use their current metadata. No migration is required.
+
 ## [1.7.0]
 
 - Open checks at the affected editor field and return to a refreshed queue
